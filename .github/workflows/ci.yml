@@ -20,6 +20,21 @@ jobs:
     defaults:
       run:
         working-directory: backend
+    # PostgreSQL real, para conferir as migrações no mesmo banco usado em produção.
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: lembrol
+          POSTGRES_PASSWORD: lembrol
+          POSTGRES_DB: lembrol
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U lembrol"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
     steps:
       - uses: actions/checkout@v4
 
@@ -35,6 +50,11 @@ jobs:
       # Os testes usam SQLite em memória e não chamam o Gemini (configurado em tests/conftest.py).
       - name: Rodar testes
         run: python -m pytest -v
+
+      - name: Migrações no PostgreSQL
+        env:
+          DATABASE_URL: postgresql+psycopg://lembrol:lembrol@localhost:5432/lembrol
+        run: python -m scripts.migrate --check
 
   frontend:
     name: Frontend (tipos e build)

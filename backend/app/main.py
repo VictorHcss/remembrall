@@ -6,8 +6,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from sqlalchemy.exc import IntegrityError
 
-from .config import DEV_SECRET, get_settings
-from .database import Base, engine
+from .config import get_settings
 from .routers import appointments, assistant, auth, overview, payments, reminders, tasks
 
 log = logging.getLogger("lembrol")
@@ -15,10 +14,9 @@ log = logging.getLogger("lembrol")
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    settings = get_settings()
-    if settings.jwt_secret == DEV_SECRET or len(settings.jwt_secret) < 32:
+    # As tabelas são criadas e atualizadas pelas migrações (Alembic), não aqui.
+    if get_settings().weak_secret:
         log.warning("JWT_SECRET fraco ou padrão. Use um segredo com 32+ caracteres antes de usar com dados reais.")
-    Base.metadata.create_all(bind=engine)
     yield
 
 
@@ -29,6 +27,10 @@ def create_app() -> FastAPI:
         description="Para que você nunca esqueça o que realmente importa.",
         version="1.0.0",
         lifespan=lifespan,
+        # Em produção a documentação interativa fica desligada: não expõe o mapa da API.
+        docs_url=None if settings.is_production else "/docs",
+        redoc_url=None if settings.is_production else "/redoc",
+        openapi_url=None if settings.is_production else "/openapi.json",
     )
     app.add_middleware(
         CORSMiddleware,
