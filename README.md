@@ -50,8 +50,11 @@ remembrall/
 │   │       ├── recurrence.py    cálculo de próximas datas
 │   │       ├── overview.py      esfera, painel, notificações, calendário, busca
 │   │       └── assistant/       interpretador local (PT-BR) + Gemini
-│   ├── tests/               Pytest (API, recorrência, interpretador)
-│   └── scripts/seed_demo.py conta de demonstração
+│   ├── migrations/          migrações do banco (Alembic)
+│   ├── tests/               Pytest (API, recorrência, interpretador, configuração, migrações)
+│   └── scripts/
+│       ├── migrate.py       aplica as migrações
+│       └── seed_demo.py     conta de demonstração
 ├── frontend/                React 19 + TypeScript + Tailwind CSS 4 (Vite)
 │   └── src/
 │       ├── components/      Sphere, Layout, formulários, calendário, UI
@@ -80,6 +83,7 @@ Outros comandos da raiz:
 |---|---|
 | `npm run setup` | Instala tudo na primeira vez (dependências da raiz, do frontend e o ambiente Python do backend). |
 | `npm run db` | Sobe o PostgreSQL no Docker (`docker compose up -d`). |
+| `npm run migrate` | Aplica as migrações do banco. O `npm run dev` já faz isso ao iniciar. |
 | `npm run test` | Roda os testes do backend. |
 | `npm run seed` | Cria a conta de demonstração (com a API rodando). |
 | `npm run build` | Gera o build de produção do frontend. |
@@ -111,10 +115,23 @@ cd backend
 py -3.12 -m venv .venv
 .venv\Scripts\pip install -r requirements-dev.txt
 copy .env.example ..\.env.local   # edite JWT_SECRET (e GEMINI_API_KEY, se quiser)
+.venv\Scripts\python -m scripts.migrate
 .venv\Scripts\python -m uvicorn app.main:app --reload --port 8000
 ```
 
-A documentação interativa da API fica em <http://localhost:8000/docs>. As tabelas são criadas na primeira execução.
+A documentação interativa da API fica em <http://localhost:8000/docs>. As tabelas são criadas e atualizadas pelo `scripts.migrate` (Alembic).
+
+### Migrações do banco
+
+O esquema do banco é versionado com o Alembic, em `backend/migrations/versions`. Ao alterar um modelo, gere a migração e confira o arquivo criado:
+
+```powershell
+cd backend
+.venv\Scripts\python -m alembic revision --autogenerate -m "descreva a mudança"
+.venv\Scripts\python -m scripts.migrate
+```
+
+Um teste e o CI conferem que as migrações produzem exatamente o esquema dos modelos. Bancos criados antes do Alembic são reconhecidos e marcados na versão inicial, sem perder dados.
 
 ### 3. Frontend
 
@@ -165,8 +182,15 @@ Para usar o Gemini:
 
 O modelo padrão é o `gemini-3.5-flash` (configurável em `GEMINI_MODEL`). Se o Google aposentar um modelo, a API dele responde 404; o log da API mostra a mensagem do Google e o assistente volta automaticamente para o interpretador local. Se a chamada falhar, o assistente volta automaticamente para o interpretador local. Nos dois casos, a resposta passa pelas mesmas validações e checagens de duplicidade.
 
+## Produção
+
+Com `ENVIRONMENT=production`, a API **recusa iniciar** se encontrar SQLite, um `JWT_SECRET` fraco ou `CORS_ORIGINS` apontando para `localhost`, e desliga a documentação interativa (`/docs`). URLs de banco no formato dos provedores (`postgres://...?sslmode=require`) são convertidas automaticamente.
+
+O arquivo [`render.yaml`](render.yaml) descreve a publicação da API no Render: instala as dependências, aplica as migrações, sobe o servidor e só publica depois que o CI passar.
+
 ## Uso pessoal com segurança
 
+- O login é bloqueado temporariamente após 5 senhas erradas para o mesmo e-mail (ou 20 vindas do mesmo IP) em 15 minutos.
 - Gere um `JWT_SECRET` forte: `python -c "import secrets; print(secrets.token_urlsafe(48))"`.
 - Depois de criar sua conta, defina `ALLOW_REGISTRATION=false`.
 - A senha pode ser trocada em **Configurações → Trocar senha**. A troca encerra as sessões abertas em outros dispositivos.
@@ -174,6 +198,5 @@ O modelo padrão é o `gemini-3.5-flash` (configurável em `GEMINI_MODEL`). Se o
 
 ## Próximos passos sugeridos
 
-- Migrações com Alembic (hoje as tabelas são criadas automaticamente).
 - Notificações push/e-mail com o navegador fechado (Web Push ou um agendador no servidor).
 - PWA instalável.

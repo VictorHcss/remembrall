@@ -1,0 +1,37 @@
+# Blueprint do Render: descreve a API do Lembrol como código.
+# No painel do Render: New > Blueprint > escolha este repositório.
+# Os valores marcados com "sync: false" são pedidos na criação e ficam só no painel (nunca no git).
+services:
+  - type: web
+    name: lembrol-api
+    runtime: python
+    plan: free
+    # Escolha a mesma região do banco (Neon: AWS us-east-1 / N. Virginia).
+    region: virginia
+    rootDir: backend
+    # Só publica uma nova versão depois que o CI do GitHub passar.
+    autoDeployTrigger: checksPass
+    buildCommand: pip install -r requirements.txt
+    # Aplica as migrações antes de subir a API. --proxy-headers faz a API enxergar o IP real
+    # do visitante (atrás do proxy do Render), usado no limite de tentativas de login.
+    startCommand: python -m scripts.migrate && uvicorn app.main:app --host 0.0.0.0 --port $PORT --proxy-headers --forwarded-allow-ips="*"
+    healthCheckPath: /api/health
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.12.10
+      - key: ENVIRONMENT
+        value: production
+      - key: DATABASE_URL
+        sync: false
+      - key: JWT_SECRET
+        generateValue: true
+      - key: CORS_ORIGINS
+        sync: false
+      - key: DEFAULT_TIMEZONE
+        value: America/Sao_Paulo
+      - key: ALLOW_REGISTRATION
+        value: "true"
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: GEMINI_MODEL
+        value: gemini-3.5-flash
