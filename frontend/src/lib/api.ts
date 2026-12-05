@@ -54,6 +54,33 @@ function describeError(body: unknown, status: number): { message: string; existi
   return { message: `Erro ${status}` }
 }
 
+// ---------- Servidor "acordando" ----------
+// No plano gratuito do Render a API dorme após 15 min sem uso e leva cerca de 1 min para voltar.
+// Requisições lentas acionam um aviso na tela, e leituras (GET) são repetidas se a API ainda não
+// respondeu. Escritas (POST/PATCH/DELETE) não são repetidas, para nunca duplicar um item.
+
+const SLOW_MS = 4000
+const RETRY_WINDOW_MS = 90_000
+const RETRY_STATUSES = new Set([502, 503, 504])
+
+let slowRequests = 0
+const wakingListeners = new Set<() => void>()
+const setSlow = (delta: number) => {
+  slowRequests += delta
+  wakingListeners.forEach((fn) => fn())
+}
+
+/** Para useSyncExternalStore: indica se alguma requisição está demorando (API acordando). */
+export const serverWaking = {
+  subscribe(fn: () => void) {
+    wakingListeners.add(fn)
+    return () => wakingListeners.delete(fn)
+  },
+  get: () => slowRequests > 0,
+}
+
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms))
+
 export async function api<T>(path: string, init: RequestInit & { json?: unknown } = {}): Promise<T> {
   const headers = new Headers(init.headers)
   const token = tokenStore.get()
@@ -63,12 +90,39 @@ export async function api<T>(path: string, init: RequestInit & { json?: unknown 
     headers.set('Content-Type', 'application/json')
     body = JSON.stringify(init.json)
   }
+  const retryable = (init.method ?? 'GET').toUpperCase() === 'GET'
+  const started = Date.now()
+  let marked = false
+  const slowTimer = setTimeout(() => {
+    marked = true
+    setSlow(1)
+  }, SLOW_MS)
+
   let res: Response
   try {
-    res = await fetch(`${BASE}/api${path}`, { ...init, headers, body })
-  } catch {
-    throw new ApiError(0, 'Não foi possível conectar ao servidor.')
+    for (let attempt = 0; ; attempt++) {
+      let failure: Response | null = null
+      try {
+        res = await fetch(`${BASE}/api${path}`, { ...init, headers, body })
+        if (!RETRY_STATUSES.has(res.status)) break
+        failure = res
+      } catch {
+        // sem conexão (ou a API ainda subindo): trata como falha temporária
+      }
+      if (!retryable || Date.now() - started > RETRY_WINDOW_MS) {
+        if (failure) {
+          res = failure
+          break
+        }
+        throw new ApiError(0, 'Não foi possível conectar ao servidor.')
+      }
+      await sleep(Math.min(2000 * (attempt + 1), 8000))
+    }
+  } finally {
+    clearTimeout(slowTimer)
+    if (marked) setSlow(-1)
   }
+
   if (res.status === 204) return undefined as T
   const data = await res.json().catch(() => null)
   if (!res.ok) {

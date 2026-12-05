@@ -8,8 +8,8 @@ Celular / PC ──HTTPS──▶ Vercel (interface) ──/api──▶ Render 
 
 | Etapa | Serviço | Situação |
 |---|---|---|
-| 2. Banco e API | Neon + Render | **este guia** |
-| 3. Interface | Vercel | próxima etapa |
+| 2. Banco e API | Neon + Render | concluída |
+| 3. Interface | Vercel | **este guia** |
 | 4–6. PWA, push e agendador | Vercel, Render, cron-job.org | depois |
 
 > **Segredos:** a URL do banco, o `JWT_SECRET` e a chave do Gemini são colados **só nos painéis** dos
@@ -28,7 +28,9 @@ Tempo estimado: 20 a 30 minutos.
    - **Project name:** `lembrol`
    - **Postgres version:** 16 (a mesma usada no CI e no Docker local; a 17 também funciona)
    - **Cloud provider / Region:** **AWS — US East 1 (N. Virginia)**. É a mesma região configurada
-     para a API no `render.yaml`; banco e API perto um do outro deixam cada requisição mais rápida.
+     para a API no `render.yaml`. O Render não tem servidores no Brasil; com o banco em São Paulo,
+     cada consulta faria uma viagem EUA ↔ Brasil e as telas ficariam visivelmente mais lentas
+     (medido: login de 0,26 s com o banco na Virgínia contra 0,75 s com o banco em São Paulo).
 3. Na tela do projeto, clique em **Connect** e:
    - deixe o banco `neondb` e o papel (role) padrão;
    - **desligue "Connection pooling"**. A API mantém um pequeno pool de conexões próprio e o
@@ -141,3 +143,84 @@ contrário, o mesmo e-mail estará duplicado e a importação para no primeiro e
 | `connection ... failed` / `password authentication failed` | `DATABASE_URL` copiada incompleta; copie de novo no Neon (botão **Connect**) |
 | `/api/health` demora cerca de 1 minuto | a API estava dormindo (plano gratuito); é normal |
 | Deploy não acontece depois de um push | o CI falhou: veja a aba **Actions** do GitHub |
+
+---
+
+## Etapa 3 — Interface (Vercel)
+
+Tempo estimado: 10 a 15 minutos.
+
+### Como funciona
+
+A Vercel publica só a interface (os arquivos gerados pelo `npm run build`). O arquivo
+[`frontend/vercel.json`](../frontend/vercel.json) faz o resto:
+
+- **`/api/*` é repassado para a API no Render** (`https://lembrol-api.onrender.com`). O navegador
+  fala com um endereço só, como no desenvolvimento com o Vite, e não depende de CORS. A Vercel
+  espera até 2 minutos pela resposta, o suficiente para a API acordar.
+- **Qualquer outra rota devolve o `index.html`**, para que abrir `/pagamentos` direto ou atualizar a
+  página funcione.
+- Os arquivos com hash em `/assets` ficam em cache por 1 ano, e todas as respostas levam cabeçalhos
+  de segurança básicos.
+
+Se a API mudar de endereço no Render, atualize o `destination` no `vercel.json`.
+
+Quando a API está dormindo, a interface mostra o aviso **"Acordando o servidor…"** e repete as
+leituras sozinha por até 90 segundos. Gravações (criar, editar, pagar) nunca são repetidas
+automaticamente, para não duplicar itens.
+
+### 3.1 Criar o projeto na Vercel
+
+1. Entre em <https://vercel.com> e crie uma conta **com o GitHub** (plano Hobby, gratuito).
+2. No painel, clique em **Add New… → Project**.
+3. Em **Import Git Repository**, escolha `VictorHcss/remembrall` (se não aparecer, clique em
+   **Adjust GitHub App Permissions** e autorize o repositório).
+4. Na tela de configuração:
+   - **Project Name:** `lembrol` (define o endereço `lembrol.vercel.app`, se estiver livre);
+   - **Root Directory:** clique em **Edit** e escolha **`frontend`** (importante: o projeto React fica nessa pasta);
+   - **Framework Preset:** Vite (detectado sozinho; build e pasta de saída já vêm do `vercel.json`);
+   - **Environment Variables:** nenhuma. Em especial, **não** defina `VITE_API_URL`: com ela, o
+     navegador chamaria o Render direto, sem o repasse do `vercel.json`.
+5. Clique em **Deploy**. O build leva cerca de 1 minuto.
+
+O endereço final aparece na tela de sucesso e em **Settings → Domains**.
+
+### 3.2 Ajustar o Render
+
+Em **Render → lembrol-api → Environment**:
+
+| Variável | Valor |
+|---|---|
+| `CORS_ORIGINS` | o endereço exato da Vercel, ex.: `https://lembrol.vercel.app` (sem `/` no final) |
+| `ALLOW_REGISTRATION` | `false`, se a sua conta já foi criada |
+
+Salve com **Save, rebuild, and deploy**. Com o repasse do `vercel.json` o navegador nem usa CORS,
+mas manter o valor correto evita surpresas se um dia a interface chamar a API diretamente.
+
+### 3.3 Conferir
+
+| Teste | Resultado esperado |
+|---|---|
+| Abrir o endereço da Vercel | tela de login do Lembrol |
+| Entrar com a sua conta | painel com a esfera; se a API estava dormindo, o aviso "Acordando o servidor…" aparece antes |
+| Abrir `https://<seu-endereço>/pagamentos` direto e apertar F5 | a página de pagamentos carrega (sem erro 404) |
+| Tela "Criar conta" | "Cadastro de novos usuários desativado", se `ALLOW_REGISTRATION=false` |
+| No celular | o mesmo endereço funciona no navegador; a instalação como app vem na Etapa 4 |
+
+### Deploy automático
+
+A partir de agora, cada push na `main`:
+
+- publica a interface nova na Vercel (alguns minutos);
+- publica a API nova no Render, **depois** que o CI passar.
+
+Pull requests ganham um endereço de pré-visualização na Vercel, que usa a mesma API de produção.
+
+### Problemas comuns
+
+| Sintoma | Causa provável |
+|---|---|
+| Build falha com "Could not find package.json" | **Root Directory** não está como `frontend` (Settings → Build and Deployment) |
+| Tela de login abre, mas entrar dá "Não foi possível conectar ao servidor." | API fora do ar: abra `https://lembrol-api.onrender.com/api/health` e confira os logs do Render |
+| F5 em `/pagamentos` dá 404 | o `vercel.json` não foi lido: confirme que ele está dentro de `frontend/` e que o Root Directory é `frontend` |
+| Erros de CORS no console do navegador | `VITE_API_URL` foi definida na Vercel: apague a variável e refaça o deploy |
