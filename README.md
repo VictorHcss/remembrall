@@ -188,6 +188,8 @@ Com `ENVIRONMENT=production`, a API **recusa iniciar** se encontrar SQLite, um `
 
 O arquivo [`render.yaml`](render.yaml) descreve a publicação da API no Render: instala as dependências, aplica as migrações, sobe o servidor e só publica depois que o CI passar.
 
+O passo a passo da publicação (Neon, Render e, nas próximas etapas, Vercel) está em [`docs/deploy.md`](docs/deploy.md).
+
 ## Uso pessoal com segurança
 
 - O login é bloqueado temporariamente após 5 senhas erradas para o mesmo e-mail (ou 20 vindas do mesmo IP) em 15 minutos.
