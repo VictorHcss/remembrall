@@ -1,0 +1,240 @@
+@import 'tailwindcss';
+
+@theme {
+  --font-display: 'Cormorant Garamond', Georgia, serif;
+  --font-sans: 'Inter Variable', system-ui, sans-serif;
+
+  --color-ink: #14070b;
+  --color-wine-950: #1b090f;
+  --color-wine-900: #2a0e17;
+  --color-wine-800: #3d1520;
+  --color-wine-700: #5a1d2c;
+  --color-wine-600: #7a2236;
+  --color-ruby-600: #a51d36;
+  --color-ruby-500: #c8304a;
+  --color-ruby-400: #e0566b;
+  --color-rose-300: #f2a6b2;
+  --color-rose-200: #f8cdd4;
+  --color-gold-500: #b8924f;
+  --color-gold-400: #d4af6a;
+  --color-gold-300: #e6cb92;
+  --color-cream-50: #fbf7f0;
+  --color-cream-100: #f3eadb;
+  --color-cream-200: #e4d7c2;
+  --color-mist-400: #a99ba0;
+  --color-mist-500: #857479;
+}
+
+@layer base {
+  html {
+    color-scheme: dark;
+  }
+  body {
+    @apply bg-ink font-sans text-cream-100 antialiased;
+    background-image:
+      radial-gradient(1200px 700px at 70% -10%, rgb(122 34 54 / 0.35), transparent 60%),
+      radial-gradient(900px 600px at -10% 110%, rgb(90 29 44 / 0.35), transparent 60%),
+      linear-gradient(180deg, #1b090f 0%, #14070b 100%);
+    background-attachment: fixed;
+    min-height: 100vh;
+  }
+  ::selection {
+    background: rgb(200 48 74 / 0.45);
+  }
+  input[type='date']::-webkit-calendar-picker-indicator,
+  input[type='datetime-local']::-webkit-calendar-picker-indicator {
+    filter: invert(0.85) sepia(0.3);
+    cursor: pointer;
+  }
+  :focus-visible {
+    outline: 2px solid var(--color-gold-400);
+    outline-offset: 2px;
+  }
+}
+
+@layer components {
+  .glass {
+    @apply rounded-2xl border border-white/10 bg-white/[0.04] shadow-[0_8px_32px_rgb(0_0_0/0.35)] backdrop-blur-xl;
+  }
+  .glass-strong {
+    @apply rounded-2xl border border-white/10 bg-wine-900/80 shadow-[0_20px_60px_rgb(0_0_0/0.55)] backdrop-blur-2xl;
+  }
+  .field {
+    @apply w-full rounded-xl border border-white/10 bg-black/25 px-3.5 py-2.5 text-sm text-cream-50 placeholder:text-mist-500 transition focus:border-gold-400/60 focus:bg-black/35 focus:outline-none;
+  }
+  .label {
+    @apply mb-1.5 block text-xs font-medium tracking-wide text-mist-400 uppercase;
+  }
+  .heading {
+    @apply font-display font-semibold tracking-wide text-cream-50;
+  }
+  .font-display {
+    font-variant-numeric: lining-nums;
+  }
+}
+
+/* ---------------- A esfera do Lembrol ---------------- */
+
+.sphere {
+  --smoke-a: rgb(255 255 255 / 0.55);
+  --smoke-b: rgb(226 214 222 / 0.4);
+  --smoke-c: rgb(255 240 245 / 0.3);
+  --glow: rgb(255 240 244 / 0.16);
+  --tint: rgb(255 255 255 / 0.04);
+  --rim: rgb(255 255 255 / 0.28);
+  position: relative;
+  width: var(--size, 260px);
+  height: var(--size, 260px);
+  border-radius: 9999px;
+  transition: filter 1.2s ease;
+}
+.sphere[data-state='attention'] {
+  --smoke-a: rgb(246 150 170 / 0.7);
+  --smoke-b: rgb(224 86 107 / 0.5);
+  --smoke-c: rgb(255 205 214 / 0.4);
+  --glow: rgb(240 110 135 / 0.28);
+  --tint: rgb(242 166 178 / 0.07);
+  --rim: rgb(255 200 210 / 0.35);
+}
+.sphere[data-state='critical'] {
+  --smoke-a: rgb(214 30 60 / 0.92);
+  --smoke-b: rgb(160 12 40 / 0.85);
+  --smoke-c: rgb(255 90 110 / 0.6);
+  --glow: rgb(225 30 60 / 0.55);
+  --tint: rgb(200 20 50 / 0.16);
+  --rim: rgb(255 120 135 / 0.45);
+}
+
+.sphere-aura {
+  position: absolute;
+  inset: -22%;
+  border-radius: 9999px;
+  background: radial-gradient(circle, var(--glow) 0%, transparent 65%);
+  transition: background 1.2s ease;
+  pointer-events: none;
+}
+.sphere[data-state='critical'] .sphere-aura {
+  animation: sphere-pulse 2.8s ease-in-out infinite;
+}
+
+.sphere-body {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border-radius: 9999px;
+  background:
+    radial-gradient(circle at 50% 120%, rgb(0 0 0 / 0.35), transparent 55%),
+    radial-gradient(circle at 50% 50%, var(--tint), rgb(255 255 255 / 0.02) 70%, rgb(255 255 255 / 0.08) 100%);
+  box-shadow:
+    inset 0 0 0 1px var(--rim),
+    inset 0 -18px 40px rgb(0 0 0 / 0.45),
+    inset 0 10px 30px rgb(255 255 255 / 0.08),
+    0 30px 60px -20px rgb(0 0 0 / 0.7);
+  backdrop-filter: blur(3px);
+  transition: box-shadow 1.2s ease, background 1.2s ease;
+}
+
+.sphere-smoke {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.sphere-smoke .swirl {
+  transform-origin: 50% 50%;
+  transform-box: view-box;
+  animation: smoke-spin 38s linear infinite;
+}
+.sphere-smoke .swirl-2 {
+  animation-duration: 54s;
+  animation-direction: reverse;
+}
+.sphere-smoke ellipse,
+.sphere-smoke circle.puff {
+  transition: fill 1.2s ease;
+}
+
+.sphere-highlight {
+  position: absolute;
+  top: 9%;
+  left: 17%;
+  width: 38%;
+  height: 22%;
+  border-radius: 9999px;
+  background: radial-gradient(ellipse at 50% 40%, rgb(255 255 255 / 0.75), rgb(255 255 255 / 0) 70%);
+  transform: rotate(-28deg);
+  filter: blur(1px);
+  pointer-events: none;
+}
+.sphere-highlight-2 {
+  position: absolute;
+  bottom: 12%;
+  right: 18%;
+  width: 16%;
+  height: 7%;
+  border-radius: 9999px;
+  background: radial-gradient(ellipse, rgb(255 255 255 / 0.35), transparent 70%);
+  transform: rotate(-28deg);
+  pointer-events: none;
+}
+.sphere-shadow {
+  position: absolute;
+  left: 18%;
+  right: 18%;
+  bottom: -14%;
+  height: 8%;
+  border-radius: 9999px;
+  background: radial-gradient(ellipse, rgb(0 0 0 / 0.55), transparent 70%);
+  filter: blur(4px);
+}
+.sphere-float {
+  animation: sphere-float 7s ease-in-out infinite;
+}
+
+@keyframes smoke-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@keyframes sphere-pulse {
+  0%,
+  100% {
+    opacity: 0.75;
+    transform: scale(0.97);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.04);
+  }
+}
+@keyframes sphere-float {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-6px);
+  }
+}
+@keyframes fade-up {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.animate-fade-up {
+  animation: fade-up 0.35s ease both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sphere-smoke .swirl,
+  .sphere-float,
+  .sphere[data-state='critical'] .sphere-aura,
+  .animate-fade-up {
+    animation: none !important;
+  }
+}

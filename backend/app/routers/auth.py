@@ -1,0 +1,46 @@
+from fastapi import APIRouter, Depends, HTTPException, status
+from sqlalchemy import func, select
+from sqlalchemy.orm import Session
+
+from ..config import get_settings
+from ..database import get_db
+from ..models import User, UserSettings
+from ..schemas import LoginIn, RegisterIn, TokenOut, UserOut
+from ..security import create_access_token, get_current_user, hash_password, verify_password
+
+router = APIRouter(prefix="/auth", tags=["auth"])
+
+
+@router.post("/register", response_model=TokenOut, status_code=status.HTTP_201_CREATED)
+def register(body: RegisterIn, db: Session = Depends(get_db)):
+    s = get_settings()
+    if not s.allow_registration:
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "Cadastro de novos usuários desativado")
+    email = body.email.lower()
+    if db.scalar(select(User.id).where(func.lower(User.email) == email)):
+        raise HTTPException(status.HTTP_409_CONFLICT, "Este e-mail já está cadastrado")
+    user = User(name=body.name, email=email, password_hash=hash_password(body.password))
+    tz = body.timezone or s.default_timezone
+    try:
+        from zoneinfo import ZoneInfo
+
+        ZoneInfo(tz)
+    except Exception:
+        tz = s.default_timezone
+    user.settings = UserSettings(timezone=tz)
+    db.add(user)
+    db.commit()
+    return TokenOut(access_token=create_access_token(user.id))
+
+
+@router.post("/login", response_model=TokenOut)
+def login(body: LoginIn, db: Session = Depends(get_db)):
+    user = db.scalar(select(User).where(func.lower(User.email) == body.email.lower()))
+    if user is None or not verify_password(body.password, user.password_hash):
+        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "E-mail ou senha incorretos")
+    return TokenOut(access_token=create_access_token(user.id))
+
+
+@router.get("/me", response_model=UserOut)
+def me(user: User = Depends(get_current_user)):
+    return user

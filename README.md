@@ -1,0 +1,178 @@
+# Lembrol
+
+> *Para que você nunca esqueça o que realmente importa.*
+
+Assistente pessoal inspirado no Lembrol (Remembrall): uma esfera de vidro cuja fumaça
+muda de cor conforme o que você tem pendente. Ela fica **clara** quando está tudo em ordem,
+**rosada** quando algo se aproxima e **vermelha** quando existe algo atrasado. O estado é
+calculado a partir dos dados cadastrados, não é decoração.
+
+## Funcionalidades
+
+| Área | O que faz |
+|---|---|
+| **Visão geral** | Esfera ao centro, com tarefas, pagamentos, compromissos, lembretes importantes e atrasados ao redor. Inclui a seção “Não se esqueça!” e um calendário mensal. |
+| **Lembretes** | Título, descrição, categoria, data/hora, prioridade, recorrência e status. |
+| **Pagamentos** | Conta/pessoa, valor, vencimento, forma de pagamento, recorrência e status (pendente, pago ou atrasado). Também mostra resumo, histórico e próximos vencimentos. |
+| **Tarefas** | Prazos opcionais, prioridade, categoria, recorrência e conclusão. |
+| **Compromissos** | Consultas, reuniões, eventos e viagens, com local, início/término e calendário. |
+| **Assistente** | Entende frases como *“Tenho que comprar ração amanhã e pagar a internet dia 15”*, separa os itens e sugere o cadastro de cada um. **Nada é salvo sem confirmação.** Itens ambíguos ou que parecem duplicados exigem revisão. |
+| **Notificações** | Sino no app e notificação do navegador. A antecedência é configurável por tipo, e os avisos podem ser dispensados. |
+| **Histórico** | Linha do tempo de tudo o que foi criado, concluído, pago, reaberto ou excluído. |
+| **Busca global** | Procura em todos os tipos de item. |
+
+### Regras de negócio importantes
+
+- **Nenhum pagamento é marcado como pago automaticamente.** Pagar sempre passa por uma confirmação explícita.
+- **Recorrência mensal preserva o dia original.** Uma conta do dia 31 vence em 28/29 de fevereiro e volta ao dia 31 em março.
+- **Pagamentos recorrentes continuam em dia.** Quando um vencimento passa, a próxima ocorrência é criada como *pendente*. A ocorrência vencida continua *atrasada* até você pagá-la.
+- **Tarefas e lembretes recorrentes** geram a próxima ocorrência quando são concluídos.
+- **Excluir um item recorrente** oferece duas opções: “só esta” (a série continua) ou “esta e as próximas” (a recorrência é encerrada).
+- **Anti-duplicidade.** Itens com o mesmo título (ignorando maiúsculas, acentos e espaços) e a mesma data/hora são recusados com `409`. Pagamentos usam conta, valor e vencimento. O banco também tem restrições únicas por ocorrência de série.
+- **Datas e horários.** A API só aceita datetimes com fuso e armazena tudo em UTC. Os cálculos de “hoje”, “atrasado” e recorrência usam o fuso configurado pelo usuário. Vencimentos de pagamento são datas sem horário.
+- **Privacidade.** Cada usuário só acessa os próprios dados. A conversa com o assistente fica apenas no navegador (sessionStorage). Sem chave do Gemini, ou com a IA externa desligada nas configurações, as mensagens são interpretadas localmente e não saem do servidor. As fontes são servidas pelo próprio app, sem CDN.
+
+## Arquitetura
+
+```
+remembrall/
+├── backend/                 FastAPI + SQLAlchemy 2 + JWT
+│   ├── app/
+│   │   ├── main.py          criação do app, CORS, handlers
+│   │   ├── config.py        configurações (.env)
+│   │   ├── database.py      engine, sessão, tipo UTCDateTime
+│   │   ├── models.py        tabelas
+│   │   ├── schemas.py       validação (Pydantic)
+│   │   ├── security.py      bcrypt + JWT
+│   │   ├── routers/         auth, reminders, tasks, payments, appointments, overview, assistant
+│   │   └── services/
+│   │       ├── items.py         duplicidade, atrasos, recorrência, histórico
+│   │       ├── recurrence.py    cálculo de próximas datas
+│   │       ├── overview.py      esfera, painel, notificações, calendário, busca
+│   │       └── assistant/       interpretador local (PT-BR) + Gemini
+│   ├── tests/               Pytest (API, recorrência, interpretador)
+│   └── scripts/seed_demo.py conta de demonstração
+├── frontend/                React 19 + TypeScript + Tailwind CSS 4 (Vite)
+│   └── src/
+│       ├── components/      Sphere, Layout, formulários, calendário, UI
+│       ├── pages/           uma página por item do menu
+│       └── lib/             cliente da API, estado global, formatação
+└── docker-compose.yml       PostgreSQL
+```
+
+## Como rodar
+
+Pré-requisitos: Python 3.12+, Node 20+ e, opcionalmente, Docker para o PostgreSQL.
+
+### Jeito rápido: um comando só
+
+Na **raiz do projeto**:
+
+```powershell
+npm run dev
+```
+
+O comando sobe a API (porta 8000) e a interface (porta 5173) no mesmo terminal, com as saídas marcadas como `[api]` e `[web]`. Depois é só abrir <http://localhost:5173>. Para desligar, aperte `Ctrl+C`.
+
+Outros comandos da raiz:
+
+| Comando | O que faz |
+|---|---|
+| `npm run setup` | Instala tudo na primeira vez (dependências da raiz, do frontend e o ambiente Python do backend). |
+| `npm run db` | Sobe o PostgreSQL no Docker (`docker compose up -d`). |
+| `npm run test` | Roda os testes do backend. |
+| `npm run seed` | Cria a conta de demonstração (com a API rodando). |
+| `npm run build` | Gera o build de produção do frontend. |
+
+### Configuração (`.env.local`)
+
+O backend lê, nesta ordem (os últimos têm prioridade):
+
+1. `backend\.env`
+2. `.env.local`, na raiz do projeto
+3. `backend\.env.local`
+
+Use o `backend\.env.example` como modelo. Todos esses arquivos ficam fora do git.
+
+### Passo a passo manual
+
+### 1. Banco de dados (PostgreSQL)
+
+```powershell
+docker compose up -d
+```
+
+> Para testar rapidamente sem PostgreSQL, omita `DATABASE_URL` no `.env.local`. O backend usa um SQLite em `backend/lembrol.db`.
+
+### 2. Backend
+
+```powershell
+cd backend
+py -3.12 -m venv .venv
+.venv\Scripts\pip install -r requirements-dev.txt
+copy .env.example ..\.env.local   # edite JWT_SECRET (e GEMINI_API_KEY, se quiser)
+.venv\Scripts\python -m uvicorn app.main:app --reload --port 8000
+```
+
+A documentação interativa da API fica em <http://localhost:8000/docs>. As tabelas são criadas na primeira execução.
+
+### 3. Frontend
+
+```powershell
+cd frontend
+npm install
+npm run dev
+```
+
+Abra <http://localhost:5173>. O Vite encaminha `/api` para o backend.
+
+### Dados de demonstração (opcional)
+
+Com o backend rodando, execute:
+
+```powershell
+backend\.venv\Scripts\python backend\scripts\seed_demo.py
+```
+
+O e-mail e a senha da conta criada estão no topo do script.
+
+### Testes
+
+```powershell
+cd backend
+.venv\Scripts\python -m pytest
+```
+
+## Assistente e Gemini
+
+Sem configuração extra, o assistente usa um **interpretador local em português**. Ele reconhece:
+
+- valores (`R$ 1.500,00`, `50 reais`);
+- datas (`hoje`, `amanhã`, `dia 10`, `15/12`, `sexta`, `10 de janeiro`, `daqui a 3 dias`, `semana que vem`);
+- horários (`às 14h30`, `3 da tarde`, `meio-dia`);
+- recorrência (`todo dia 5`, `toda segunda`, `mensalmente`);
+- prioridade (`urgente`, `sem pressa`);
+- forma de pagamento (`no pix`, `boleto`);
+- categorias, por palavras-chave.
+
+Quando ele precisa supor algo (por exemplo, “dia 2” quando o dia 2 deste mês já passou), avisa e pede revisão.
+
+Para usar o Gemini:
+
+1. Crie uma chave em <https://aistudio.google.com/apikey>.
+2. Cole a chave na linha `GEMINI_API_KEY=` do `.env.local`.
+3. Reinicie o Lembrol.
+
+O modelo padrão é o `gemini-3.5-flash` (configurável em `GEMINI_MODEL`). Se o Google aposentar um modelo, a API dele responde 404; o log da API mostra a mensagem do Google e o assistente volta automaticamente para o interpretador local. Se a chamada falhar, o assistente volta automaticamente para o interpretador local. Nos dois casos, a resposta passa pelas mesmas validações e checagens de duplicidade.
+
+## Uso pessoal com segurança
+
+- Gere um `JWT_SECRET` forte: `python -c "import secrets; print(secrets.token_urlsafe(48))"`.
+- Depois de criar sua conta, defina `ALLOW_REGISTRATION=false`.
+- As notificações do navegador funcionam com o Lembrol aberto em uma aba.
+
+## Próximos passos sugeridos
+
+- Migrações com Alembic (hoje as tabelas são criadas automaticamente).
+- Notificações push/e-mail com o navegador fechado (Web Push ou um agendador no servidor).
+- PWA instalável.

@@ -1,0 +1,19 @@
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: lembrol
+      POSTGRES_PASSWORD: lembrol
+      POSTGRES_DB: lembrol
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - lembrol-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U lembrol"]
+      interval: 5s
+      retries: 10
+
+volumes:
+  lembrol-data:
