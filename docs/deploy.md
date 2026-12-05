@@ -9,8 +9,9 @@ Celular / PC ──HTTPS──▶ Vercel (interface) ──/api──▶ Render 
 | Etapa | Serviço | Situação |
 |---|---|---|
 | 2. Banco e API | Neon + Render | concluída |
-| 3. Interface | Vercel | **este guia** |
-| 4–6. PWA, push e agendador | Vercel, Render, cron-job.org | depois |
+| 3. Interface | Vercel | concluída |
+| 4. App instalável (PWA) | Vercel | **este guia** |
+| 5–6. Push e agendador | Render, cron-job.org | depois |
 
 > **Segredos:** a URL do banco, o `JWT_SECRET` e a chave do Gemini são colados **só nos painéis** dos
 > serviços. Nunca os coloque no código, em issues ou em capturas de tela.
@@ -224,3 +225,54 @@ Pull requests ganham um endereço de pré-visualização na Vercel, que usa a me
 | Tela de login abre, mas entrar dá "Não foi possível conectar ao servidor." | API fora do ar: abra `https://lembrol-api.onrender.com/api/health` e confira os logs do Render |
 | F5 em `/pagamentos` dá 404 | o `vercel.json` não foi lido: confirme que ele está dentro de `frontend/` e que o Root Directory é `frontend` |
 | Erros de CORS no console do navegador | `VITE_API_URL` foi definida na Vercel: apague a variável e refaça o deploy |
+
+---
+
+## Etapa 4 — App instalável (PWA)
+
+Não exige nenhuma configuração nos painéis: depois do push, a Vercel publica a versão nova sozinha.
+
+### O que foi adicionado
+
+- **Manifesto** (`manifest.webmanifest`, gerado pelo `vite-plugin-pwa` a partir do `vite.config.ts`):
+  nome, cores, ícones e atalhos (Assistente e Pagamentos, no toque longo do ícone no Android).
+- **Ícones** gerados a partir de `public/favicon.svg` (a esfera), incluindo a versão *maskable* do
+  Android e o ícone do iPhone. Para gerar de novo após mudar o desenho: `npm run generate-pwa-assets`
+  na pasta `frontend`.
+- **Service worker** ([`src/sw.ts`](../frontend/src/sw.ts)): guarda **só a interface** (HTML, JS,
+  CSS, ícones e fontes latinas, cerca de 720 KB) para o app abrir rápido, inclusive sem internet.
+  **Respostas da API nunca são guardadas**: seus dados vêm sempre do servidor.
+- **Aviso de versão nova:** quando um deploy novo é publicado, o app mostra "Há uma versão nova do
+  Lembrol" com o botão **Atualizar**. Nada é trocado no meio do uso sem você pedir.
+- **Sem internet:** a interface abre, e as ações mostram "Você está sem conexão com a internet." em
+  vez do aviso de servidor acordando.
+
+### Instalar no celular
+
+**Android (Chrome):**
+
+1. Abra o endereço da Vercel no Chrome.
+2. Toque no menu **⋮ → Instalar app** (ou **Adicionar à tela inicial**). Em alguns casos o Chrome
+   mostra o convite sozinho, na parte de baixo da tela.
+3. O Lembrol aparece na tela inicial e abre sem a barra do navegador.
+
+**iPhone (Safari):**
+
+1. Abra o endereço da Vercel **no Safari** (em outros navegadores do iPhone a opção pode não existir).
+2. Toque em **Compartilhar** (o quadrado com a seta) → **Adicionar à Tela de Início** → **Adicionar**.
+3. Abra o Lembrol pelo ícone novo. No iPhone, as notificações da Etapa 5 só funcionam assim.
+
+**Computador (Chrome ou Edge):** ícone de instalar na barra de endereço, ou menu → **Instalar Lembrol**.
+
+O login é separado entre o navegador e o app instalado no iPhone: entre de novo no app depois de
+instalar.
+
+### Conferir
+
+| Teste | Resultado esperado |
+|---|---|
+| Chrome no computador → F12 → **Application → Manifest** | nome "Lembrol", ícones sem erros, "Installability" sem pendências |
+| **Application → Service workers** | `sw.js` ativo |
+| Instalar e abrir pelo ícone | abre em tela cheia, com a esfera como ícone |
+| Modo avião e abrir o app instalado | a interface abre; ações mostram o aviso de sem conexão |
+| Fazer um novo deploy e voltar ao app | aparece "Há uma versão nova do Lembrol" |

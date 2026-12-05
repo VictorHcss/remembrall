@@ -2,6 +2,7 @@ import { Navigate, Route, Routes } from 'react-router-dom'
 import Layout from './components/Layout'
 import { EditorProvider } from './components/EntityEditor'
 import Sphere from './components/Sphere'
+import UpdatePrompt from './components/UpdatePrompt'
 import WakingNotice from './components/WakingNotice'
 import { AppProvider, ToastProvider, useApp } from './lib/store'
 import Login from './pages/Login'
@@ -56,6 +57,7 @@ export default function App() {
         <Gate />
       </AppProvider>
       <WakingNotice />
+      <UpdatePrompt />
     </ToastProvider>
   )
 }

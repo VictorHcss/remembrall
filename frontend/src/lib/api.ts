@@ -107,7 +107,9 @@ export async function api<T>(path: string, init: RequestInit & { json?: unknown 
         if (!RETRY_STATUSES.has(res.status)) break
         failure = res
       } catch {
-        // sem conexão (ou a API ainda subindo): trata como falha temporária
+        // Aparelho sem internet: não adianta insistir nem dizer que o servidor está acordando.
+        if (!navigator.onLine) throw new ApiError(0, 'Você está sem conexão com a internet.')
+        // Caso contrário, a API pode estar subindo: trata como falha temporária.
       }
       if (!retryable || Date.now() - started > RETRY_WINDOW_MS) {
         if (failure) {

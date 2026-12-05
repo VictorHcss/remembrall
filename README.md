@@ -20,6 +20,7 @@ calculado a partir dos dados cadastrados, não é decoração.
 | **Notificações** | Sino no app e notificação do navegador. A antecedência é configurável por tipo, e os avisos podem ser dispensados. |
 | **Histórico** | Linha do tempo de tudo o que foi criado, concluído, pago, reaberto ou excluído. |
 | **Busca global** | Procura em todos os tipos de item. |
+| **App instalável (PWA)** | Pode ser instalado no celular e no computador, abre sem internet e avisa quando há versão nova. Só a interface fica no aparelho; os dados vêm sempre do servidor. |
 
 ### Regras de negócio importantes
 
@@ -201,4 +202,3 @@ O passo a passo da publicação (Neon, Render e, nas próximas etapas, Vercel) e
 ## Próximos passos sugeridos
 
 - Notificações push/e-mail com o navegador fechado (Web Push ou um agendador no servidor).
-- PWA instalável.
