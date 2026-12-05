@@ -52,6 +52,26 @@ def test_change_password(client):
     assert login("nova-senha-1").status_code == 200
 
 
+def test_login_rate_limit(client):
+    register(client)
+    login = lambda pw: client.post("/api/auth/login", json={"email": "neville@hogwarts.edu", "password": pw})
+    for _ in range(5):
+        assert login("errada-123").status_code == 401
+    blocked = login("mimbulus123")  # bloqueado mesmo com a senha certa
+    assert blocked.status_code == 429
+    assert int(blocked.headers["Retry-After"]) > 0
+
+
+def test_successful_login_resets_failures(client):
+    register(client)
+    login = lambda pw: client.post("/api/auth/login", json={"email": "neville@hogwarts.edu", "password": pw})
+    for _ in range(4):
+        login("errada-123")
+    assert login("mimbulus123").status_code == 200
+    for _ in range(4):
+        assert login("errada-123").status_code == 401
+
+
 def test_duplicate_email(client):
     register(client)
     r = client.post("/api/auth/register", json={"name": "N", "email": "neville@hogwarts.edu", "password": "12345678"})
