@@ -169,6 +169,7 @@ O modelo padrão é o `gemini-3.5-flash` (configurável em `GEMINI_MODEL`). Se o
 
 - Gere um `JWT_SECRET` forte: `python -c "import secrets; print(secrets.token_urlsafe(48))"`.
 - Depois de criar sua conta, defina `ALLOW_REGISTRATION=false`.
+- A senha pode ser trocada em **Configurações → Trocar senha**. A troca encerra as sessões abertas em outros dispositivos.
 - As notificações do navegador funcionam com o Lembrol aberto em uma aba.
 
 ## Próximos passos sugeridos

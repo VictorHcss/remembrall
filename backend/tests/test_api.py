@@ -32,6 +32,26 @@ def test_wrong_password_and_missing_token(client):
     assert client.get("/api/tasks", headers={"Authorization": "Bearer lixo"}).status_code == 401
 
 
+def test_change_password(client):
+    old = register(client)
+    url = "/api/auth/change-password"
+    r = client.post(url, headers=old, json={"current_password": "errada123", "new_password": "nova-senha-1"})
+    assert r.status_code == 400
+    r = client.post(url, headers=old, json={"current_password": "mimbulus123", "new_password": "mimbulus123"})
+    assert r.status_code == 400
+    r = client.post(url, headers=old, json={"current_password": "mimbulus123", "new_password": "curta"})
+    assert r.status_code == 422
+    r = client.post(url, headers=old, json={"current_password": "mimbulus123", "new_password": "nova-senha-1"})
+    assert r.status_code == 200
+    new = {"Authorization": f"Bearer {r.json()['access_token']}"}
+    # Tokens emitidos antes da troca deixam de valer; o novo funciona.
+    assert client.get("/api/auth/me", headers=old).status_code == 401
+    assert client.get("/api/auth/me", headers=new).status_code == 200
+    login = lambda pw: client.post("/api/auth/login", json={"email": "neville@hogwarts.edu", "password": pw})
+    assert login("mimbulus123").status_code == 401
+    assert login("nova-senha-1").status_code == 200
+
+
 def test_duplicate_email(client):
     register(client)
     r = client.post("/api/auth/register", json={"name": "N", "email": "neville@hogwarts.edu", "password": "12345678"})
