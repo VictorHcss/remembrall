@@ -9,6 +9,7 @@ import {
   type ReactNode,
 } from 'react'
 import { ApiError, get, post, setUnauthorizedHandler, tokenStore } from './api'
+import { forgetPushOnLogout, pushActiveHere } from './push'
 import type { NotificationItem, Settings, SphereStateName, User } from './types'
 
 /* ---------------- Toasts ---------------- */
@@ -80,12 +81,19 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [sphere, setSphere] = useState<SphereStateName>('normal')
   const [notifications, setNotifications] = useState<NotificationItem[]>([])
 
-  const logout = useCallback(() => {
+  // Fim da sessão (token expirado ou inválido): o aparelho continua recebendo os avisos por push.
+  const endSession = useCallback(() => {
     tokenStore.clear()
     setUser(null)
     setSettings(null)
     setNotifications([])
   }, [])
+
+  // "Sair" escolhido pelo usuário: este aparelho também deixa de receber os avisos da conta.
+  const logout = useCallback(() => {
+    forgetPushOnLogout()
+    endSession()
+  }, [endSession])
 
   const loadSession = useCallback(async () => {
     if (!tokenStore.get()) {
@@ -104,9 +112,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
   }, [])
 
   useEffect(() => {
-    setUnauthorizedHandler(logout)
+    setUnauthorizedHandler(endSession)
     loadSession()
-  }, [loadSession, logout])
+  }, [loadSession, endSession])
 
   const login = useCallback(
     async (token: string) => {
@@ -138,6 +146,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       if (
         fresh.length &&
         settingsRef.current?.browser_notifications &&
+        !pushActiveHere() && // com push ativo, o aviso já chega pelo service worker
         'Notification' in window &&
         Notification.permission === 'granted'
       ) {

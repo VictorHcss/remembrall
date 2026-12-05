@@ -7,7 +7,7 @@ from fastapi.responses import JSONResponse
 from sqlalchemy.exc import IntegrityError
 
 from .config import get_settings
-from .routers import appointments, assistant, auth, overview, payments, reminders, tasks
+from .routers import appointments, assistant, auth, overview, payments, push, reminders, tasks
 
 log = logging.getLogger("lembrol")
 
@@ -45,8 +45,9 @@ def create_app() -> FastAPI:
         # Última barreira contra duplicidades (ex.: duas requisições simultâneas).
         return JSONResponse(status_code=409, content={"detail": {"message": "Este item já existe."}})
 
-    for r in (auth, reminders, tasks, payments, appointments, overview, assistant):
+    for r in (auth, reminders, tasks, payments, appointments, overview, assistant, push):
         app.include_router(r.router, prefix="/api")
+    app.include_router(push.internal, prefix="/api")
 
     @app.get("/api/health", tags=["meta"])
     def health():

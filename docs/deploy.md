@@ -10,8 +10,9 @@ Celular / PC ──HTTPS──▶ Vercel (interface) ──/api──▶ Render 
 |---|---|---|
 | 2. Banco e API | Neon + Render | concluída |
 | 3. Interface | Vercel | concluída |
-| 4. App instalável (PWA) | Vercel | **este guia** |
-| 5–6. Push e agendador | Render, cron-job.org | depois |
+| 4. App instalável (PWA) | Vercel | concluída |
+| 5. Notificações push | Render | **este guia** |
+| 6. Agendador | cron-job.org | depois |
 
 > **Segredos:** a URL do banco, o `JWT_SECRET` e a chave do Gemini são colados **só nos painéis** dos
 > serviços. Nunca os coloque no código, em issues ou em capturas de tela.
@@ -276,3 +277,94 @@ instalar.
 | Instalar e abrir pelo ícone | abre em tela cheia, com a esfera como ícone |
 | Modo avião e abrir o app instalado | a interface abre; ações mostram o aviso de sem conexão |
 | Fazer um novo deploy e voltar ao app | aparece "Há uma versão nova do Lembrol" |
+
+---
+
+## Etapa 5 — Notificações push
+
+Tempo estimado: 10 minutos.
+
+### Como funciona
+
+```
+cron-job.org ──(a cada 15 min, Etapa 6)──▶ API /api/internal/dispatch
+                                               │ calcula os avisos (a mesma lógica do sino)
+                                               ▼
+                       serviço de push do aparelho (Google / Apple / Mozilla / Microsoft)
+                                               ▼
+                                 celular ou computador, mesmo com o Lembrol fechado
+```
+
+- Cada aparelho é **ativado separadamente**, em **Configurações → Avisos neste aparelho**. O
+  navegador cria uma *assinatura* com a chave pública do servidor e a envia para a API.
+- O disparo envia só o que **ainda não foi enviado** (tabela `notification_deliveries`); cada aviso
+  chega uma vez. Quando um item passa de "vence em breve" para "atrasado", é um aviso novo.
+- Avisos **dispensados no sino** não são enviados. Ao ativar o primeiro aparelho, os avisos que já
+  estão no sino não são reenviados; só os novos chegam por push.
+- No máximo 5 avisos por pessoa a cada rodada; o restante vai na rodada seguinte.
+- Assinaturas que o aparelho cancelou (permissão revogada, app desinstalado) são removidas sozinhas.
+- O conteúdo dos avisos vai **criptografado** até o aparelho; o serviço de push não consegue lê-lo.
+- **Sair** da conta desativa os avisos daquele aparelho. Uma sessão que só expirou não desativa.
+- A API só aceita assinaturas dos serviços de push conhecidos, para não ser usada para acessar
+  outros endereços.
+
+### 5.1 Gerar as chaves VAPID
+
+As chaves identificam o seu servidor para os serviços de push. Na raiz do projeto:
+
+```powershell
+cd backend
+.venv\Scripts\python -m scripts.generate_vapid
+```
+
+O comando imprime duas linhas, `VAPID_PUBLIC_KEY=...` e `VAPID_PRIVATE_KEY=...`. Gere um par **só
+para produção** (diferente do usado no seu computador) e não cole a chave privada em lugar nenhum
+além do painel do Render. Se um dia trocar as chaves, cada aparelho precisa ativar os avisos de novo.
+
+### 5.2 Configurar o Render
+
+Em **Render → lembrol-api → Environment**:
+
+| Variável | Valor |
+|---|---|
+| `VAPID_PUBLIC_KEY` | a linha pública gerada acima (só o valor, depois do `=`) |
+| `VAPID_PRIVATE_KEY` | a linha privada gerada acima |
+| `VAPID_SUBJECT` | `https://remembrall-theta.vercel.app` (já vem do `render.yaml`; se trocar o domínio da Vercel, atualize aqui) |
+| `CRON_SECRET` | o `render.yaml` pede para o Render gerar. Se a variável não aparecer, crie-a com um valor aleatório: `python -c "import secrets; print(secrets.token_urlsafe(32))"` |
+
+Salve com **Save, rebuild, and deploy**. Se as variáveis do `render.yaml` não aparecerem sozinhas,
+abra a página do Blueprint no Render e clique em **Sync**.
+
+Nos logs, a migração `0002` cria as tabelas `push_subscriptions` e `notification_deliveries`.
+
+### 5.3 Ativar no celular
+
+1. Abra o **Lembrol instalado** (no iPhone, obrigatoriamente pelo ícone da Tela de Início).
+2. Se aparecer "Há uma versão nova do Lembrol", toque em **Atualizar**.
+3. **Configurações → Avisos neste aparelho → Ativar avisos** e permita as notificações.
+4. Toque em **Enviar teste**. A notificação "Tudo certo!" deve chegar em alguns segundos.
+5. Feche o app e confira se tocar na notificação abre o Lembrol.
+
+Repita no computador, se quiser receber lá também.
+
+### Conferir
+
+| Teste | Resultado esperado |
+|---|---|
+| Configurações → Avisos neste aparelho | botão **Ativar avisos** (ou uma explicação, se o aparelho não suportar) |
+| **Enviar teste** com o app fechado logo depois | notificação "Lembrol — Tudo certo!" |
+| Tocar na notificação | abre o Lembrol |
+| `POST /api/internal/dispatch` sem o cabeçalho `X-Cron-Secret` | `401 Não autorizado` |
+
+Até a Etapa 6, os avisos de verdade só são disparados quando alguém chama o
+`/api/internal/dispatch`. O agendador da próxima etapa faz isso a cada 15 minutos.
+
+### Problemas comuns
+
+| Sintoma | Causa provável |
+|---|---|
+| "O servidor ainda não está configurado para enviar avisos." | faltam `VAPID_PUBLIC_KEY` ou `VAPID_PRIVATE_KEY` no Render |
+| "As notificações estão bloqueadas para o Lembrol." | a permissão foi negada: libere nas configurações do celular (Notificações → Lembrol) ou do site no navegador |
+| No iPhone, a seção pede para instalar o app | o Lembrol foi aberto pelo Safari, não pelo ícone da Tela de Início |
+| API não sobe com `VAPID_SUBJECT deve ser...` | o valor precisa ser `https://dominio` (sem caminho) ou `mailto:email` |
+| Teste enviado, mas nada chega | modo "Não perturbe" ou economia de bateria ativa; no Android, confira as notificações do app Lembrol |

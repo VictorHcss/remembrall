@@ -17,7 +17,7 @@ calculado a partir dos dados cadastrados, não é decoração.
 | **Tarefas** | Prazos opcionais, prioridade, categoria, recorrência e conclusão. |
 | **Compromissos** | Consultas, reuniões, eventos e viagens, com local, início/término e calendário. |
 | **Assistente** | Entende frases como *“Tenho que comprar ração amanhã e pagar a internet dia 15”*, separa os itens e sugere o cadastro de cada um. **Nada é salvo sem confirmação.** Itens ambíguos ou que parecem duplicados exigem revisão. |
-| **Notificações** | Sino no app e notificação do navegador. A antecedência é configurável por tipo, e os avisos podem ser dispensados. |
+| **Notificações** | Sino no app e **notificações push no celular e no computador, mesmo com o app fechado** (Web Push). A antecedência é configurável por tipo, cada aviso chega uma vez e os dispensados não são enviados. |
 | **Histórico** | Linha do tempo de tudo o que foi criado, concluído, pago, reaberto ou excluído. |
 | **Busca global** | Procura em todos os tipos de item. |
 | **App instalável (PWA)** | Pode ser instalado no celular e no computador, abre sem internet e avisa quando há versão nova. Só a interface fica no aparelho; os dados vêm sempre do servidor. |
@@ -197,8 +197,8 @@ O passo a passo da publicação (Neon, Render e, nas próximas etapas, Vercel) e
 - Gere um `JWT_SECRET` forte: `python -c "import secrets; print(secrets.token_urlsafe(48))"`.
 - Depois de criar sua conta, defina `ALLOW_REGISTRATION=false`.
 - A senha pode ser trocada em **Configurações → Trocar senha**. A troca encerra as sessões abertas em outros dispositivos.
-- As notificações do navegador funcionam com o Lembrol aberto em uma aba.
+- As notificações push exigem as chaves VAPID (`python -m scripts.generate_vapid`); veja [`docs/deploy.md`](docs/deploy.md).
 
 ## Próximos passos sugeridos
 
-- Notificações push/e-mail com o navegador fechado (Web Push ou um agendador no servidor).
+- Outros canais de aviso (e-mail, Telegram), reaproveitando o mesmo disparo do push.

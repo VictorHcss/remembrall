@@ -358,3 +358,53 @@ class AssistantOut(BaseModel):
     drafts: list[Draft]
     engine: Literal["gemini", "local"]
     needs_confirmation: bool
+
+
+# ---------- Notificações push ----------
+
+# Só aceitamos endereços dos serviços de push dos navegadores: o servidor faz requisições para
+# essa URL, então uma URL qualquer permitiria usá-lo para acessar outros sites (SSRF).
+PUSH_HOSTS = ("fcm.googleapis.com", "push.services.mozilla.com", "push.apple.com", "notify.windows.com")
+
+
+class PushKeys(BaseModel):
+    p256dh: Annotated[str, StringConstraints(min_length=1, max_length=255)]
+    auth: Annotated[str, StringConstraints(min_length=1, max_length=255)]
+
+
+class PushSubscriptionIn(BaseModel):
+    endpoint: Annotated[str, StringConstraints(max_length=2048)]
+    keys: PushKeys
+
+    @field_validator("endpoint")
+    @classmethod
+    def _known_push_service(cls, v: str) -> str:
+        from urllib.parse import urlparse
+
+        url = urlparse(v)
+        host = (url.hostname or "").lower()
+        if url.scheme != "https" or not any(host == h or host.endswith("." + h) for h in PUSH_HOSTS):
+            raise ValueError("Endereço de notificação não reconhecido")
+        return v
+
+
+class PushEndpointIn(BaseModel):
+    endpoint: Annotated[str, StringConstraints(max_length=2048)]
+
+
+class PushKeyOut(BaseModel):
+    public_key: str
+
+
+class PushTestOut(BaseModel):
+    sent: int
+    failed: int
+    removed: int
+
+
+class DispatchOut(BaseModel):
+    users: int
+    notifications: int
+    sent: int
+    failed: int
+    removed: int

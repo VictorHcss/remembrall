@@ -1,8 +1,20 @@
 import os
 
-os.environ.setdefault("DATABASE_URL", "sqlite://")
-os.environ.setdefault("GEMINI_API_KEY", "")
-os.environ.setdefault("JWT_SECRET", "test-secret-with-enough-length-for-hs256-ok")
+# Valores fixos para os testes: variáveis de ambiente têm prioridade sobre os arquivos .env, então
+# as configurações locais do desenvolvedor (chaves, cadastro fechado etc.) não interferem.
+os.environ.update(
+    {
+        "ENVIRONMENT": "development",
+        "DATABASE_URL": "sqlite://",
+        "JWT_SECRET": "test-secret-with-enough-length-for-hs256-ok",
+        "ALLOW_REGISTRATION": "true",
+        "GEMINI_API_KEY": "",
+        "VAPID_PUBLIC_KEY": "",
+        "VAPID_PRIVATE_KEY": "",
+        "VAPID_SUBJECT": "https://localhost",
+        "CRON_SECRET": "",
+    }
+)
 
 import pytest
 from fastapi.testclient import TestClient

@@ -1,5 +1,6 @@
 """Configuração da aplicação, lida de variáveis de ambiente / arquivo .env."""
 
+import re
 from functools import lru_cache
 from pathlib import Path
 from typing import Literal
@@ -49,6 +50,15 @@ class Settings(BaseSettings):
     gemini_model: str = "gemini-3.5-flash"
     gemini_timeout_seconds: float = 20.0
 
+    # Notificações push (Web Push). Gere as chaves com: python -m scripts.generate_vapid
+    vapid_public_key: str | None = None
+    vapid_private_key: str | None = None
+    # Contato exigido pelo padrão Web Push: "mailto:voce@exemplo.com" ou o endereço do site
+    # (https://dominio, sem caminho). Em produção use o endereço público do Lembrol.
+    vapid_subject: str = "https://localhost"
+    # Segredo que o agendador envia ao chamar o disparo de avisos (/api/internal/dispatch).
+    cron_secret: str | None = None
+
     allow_registration: bool = True
     default_timezone: str = "America/Sao_Paulo"
 
@@ -56,6 +66,14 @@ class Settings(BaseSettings):
     @classmethod
     def _normalize_url(cls, v: str) -> str:
         return normalize_database_url(v.strip())
+
+    @field_validator("vapid_subject")
+    @classmethod
+    def _check_subject(cls, v: str) -> str:
+        v = v.strip().rstrip("/")
+        if not re.fullmatch(r"mailto:[^@\s]+@[^@\s]+\.[^@\s]+|https://[\w.-]+\.[a-z]{2,}|https://localhost", v, re.I):
+            raise ValueError("VAPID_SUBJECT deve ser mailto:email ou https://dominio (sem caminho)")
+        return v
 
     @model_validator(mode="after")
     def _check_production(self) -> "Settings":
@@ -69,9 +87,15 @@ class Settings(BaseSettings):
             problems.append(f"JWT_SECRET precisa ter {MIN_SECRET_LENGTH}+ caracteres e não pode ser o padrão")
         if any("localhost" in o or "127.0.0.1" in o for o in self.cors_origin_list):
             problems.append("CORS_ORIGINS não deve conter endereços locais em produção")
+        if self.push_enabled and "localhost" in self.vapid_subject:
+            problems.append("VAPID_SUBJECT deve ser o endereço público do Lembrol ou um mailto:")
         if problems:
             raise ValueError("Configuração inválida para produção: " + "; ".join(problems))
         return self
+
+    @property
+    def push_enabled(self) -> bool:
+        return bool(self.vapid_public_key and self.vapid_private_key)
 
     @property
     def is_production(self) -> bool:

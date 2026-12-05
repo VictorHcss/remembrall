@@ -23,3 +23,45 @@ registerRoute(new NavigationRoute(createHandlerBoundToURL('index.html'), { denyl
 self.addEventListener('message', (event) => {
   if (event.data?.type === 'SKIP_WAITING') void self.skipWaiting()
 })
+
+// ---------- Notificações push ----------
+
+type PushPayload = { title?: string; body?: string; url?: string; tag?: string }
+
+self.addEventListener('push', (event) => {
+  let data: PushPayload = {}
+  try {
+    data = event.data?.json() ?? {}
+  } catch {
+    data = { body: event.data?.text() }
+  }
+  event.waitUntil(
+    self.registration.showNotification(data.title || 'Lembrol', {
+      body: data.body,
+      icon: '/pwa-192x192.png',
+      badge: '/pwa-64x64.png',
+      lang: 'pt-BR',
+      // Mesmo tag = substitui o aviso anterior do mesmo item, em vez de empilhar.
+      tag: data.tag,
+      data: { url: data.url || '/' },
+    }),
+  )
+})
+
+// Ao tocar no aviso: abre o Lembrol (ou traz a janela já aberta) na página do item.
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close()
+  const url = new URL(event.notification.data?.url ?? '/', self.location.origin).href
+  event.waitUntil(
+    (async () => {
+      const windows = await self.clients.matchAll({ type: 'window', includeUncontrolled: true })
+      const open = windows[0]
+      if (open) {
+        await open.focus()
+        await open.navigate(url).catch(() => undefined)
+        return
+      }
+      await self.clients.openWindow(url)
+    })(),
+  )
+})

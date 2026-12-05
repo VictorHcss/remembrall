@@ -205,6 +205,34 @@ class ActivityLog(Base):
     created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow, index=True)
 
 
+class PushSubscription(Base):
+    """Um aparelho (navegador ou app instalado) que aceitou receber notificações push."""
+
+    __tablename__ = "push_subscriptions"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    # URL do serviço de push do navegador (Google, Apple, Mozilla...). Identifica o aparelho.
+    endpoint: Mapped[str] = mapped_column(Text, unique=True)
+    p256dh: Mapped[str] = mapped_column(String(255))
+    auth: Mapped[str] = mapped_column(String(255))
+    user_agent: Mapped[str | None] = mapped_column(String(255))
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
+    last_success_at: Mapped[datetime | None] = mapped_column(UTCDateTime)
+
+
+class NotificationDelivery(Base):
+    """Avisos já enviados por push, para cada aviso chegar uma única vez."""
+
+    __tablename__ = "notification_deliveries"
+    __table_args__ = (UniqueConstraint("user_id", "key", name="uq_delivery"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    key: Mapped[str] = mapped_column(String(120))
+    sent_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow, index=True)
+
+
 class NotificationDismissal(Base):
     __tablename__ = "notification_dismissals"
     __table_args__ = (UniqueConstraint("user_id", "key", name="uq_dismissal"),)

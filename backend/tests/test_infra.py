@@ -49,6 +49,7 @@ def test_production_accepts_safe_config():
         ({"database_url": "sqlite:///./x.db"}, "DATABASE_URL"),
         ({"jwt_secret": "curto"}, "JWT_SECRET"),
         ({"cors_origins": "http://localhost:5173"}, "CORS_ORIGINS"),
+        ({"vapid_public_key": "pub", "vapid_private_key": "priv"}, "VAPID_SUBJECT"),
     ],
 )
 def test_production_rejects_unsafe_config(override, fragment):
@@ -72,3 +73,14 @@ def test_migrations_match_models():
         diff = compare_metadata(MigrationContext.configure(conn), Base.metadata)
     assert diff == [], f"Modelos e migrações divergem: {diff}"
     assert "alembic_version" in inspect(engine).get_table_names()
+
+
+@pytest.mark.parametrize("subject", ["https://lembrol.vercel.app", "https://lembrol.vercel.app/", "mailto:eu@exemplo.com"])
+def test_vapid_subject_accepted(subject):
+    assert Settings(_env_file=None, vapid_subject=subject).vapid_subject == subject.rstrip("/")
+
+
+@pytest.mark.parametrize("subject", ["https://github.com/usuario/repo", "eu@exemplo.com", "http://lembrol.app"])
+def test_vapid_subject_rejected(subject):
+    with pytest.raises(ValidationError, match="VAPID_SUBJECT"):
+        Settings(_env_file=None, vapid_subject=subject)

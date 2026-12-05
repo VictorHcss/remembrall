@@ -35,3 +35,13 @@ services:
         sync: false
       - key: GEMINI_MODEL
         value: gemini-3.5-flash
+      # Notificações push. Gere as chaves com: python -m scripts.generate_vapid
+      - key: VAPID_PUBLIC_KEY
+        sync: false
+      - key: VAPID_PRIVATE_KEY
+        sync: false
+      - key: VAPID_SUBJECT
+        value: https://remembrall-theta.vercel.app
+      # Segredo que o agendador (cron-job.org) envia em /api/internal/dispatch.
+      - key: CRON_SECRET
+        generateValue: true

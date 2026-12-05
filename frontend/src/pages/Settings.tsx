@@ -1,7 +1,8 @@
-import { useState, type FormEvent } from 'react'
-import { BellRing, Cpu, Globe, KeyRound, LogOut, ShieldCheck } from 'lucide-react'
+import { useEffect, useState, type FormEvent } from 'react'
+import { BellRing, Cpu, Globe, KeyRound, LogOut, ShieldCheck, Smartphone } from 'lucide-react'
 import { Badge, Button, Field, PageHeader, Select } from '../components/ui'
 import { patch, post, tokenStore } from '../lib/api'
+import { disablePush, enablePush, getPushState, sendTestPush, type PushState } from '../lib/push'
 import { useApp, useToast } from '../lib/store'
 import type { Settings } from '../lib/types'
 
@@ -53,6 +54,97 @@ function NumberField({ label, value, onChange, unit, max }: { label: string; val
         <span className="text-sm text-mist-400">{unit}</span>
       </div>
     </Field>
+  )
+}
+
+const PUSH_MESSAGES: Record<PushState, string> = {
+  checking: 'Verificando…',
+  unsupported: 'Este navegador não permite notificações com o app fechado.',
+  'ios-install':
+    'No iPhone, os avisos só funcionam pelo app instalado: no Safari, toque em Compartilhar → Adicionar à Tela de Início e abra o Lembrol pelo ícone.',
+  'no-sw': 'Disponível no app publicado (não funciona no modo de desenvolvimento).',
+  'server-off': 'O servidor ainda não está configurado para enviar avisos.',
+  denied: 'As notificações estão bloqueadas para o Lembrol. Libere nas configurações do navegador ou do celular e volte aqui.',
+  off: 'Receba os avisos de pagamentos, tarefas, compromissos e lembretes mesmo com o Lembrol fechado.',
+  on: 'Ativado. Os avisos chegam neste aparelho mesmo com o Lembrol fechado.',
+}
+
+function PushSection() {
+  const toast = useToast()
+  const [state, setState] = useState<PushState>('checking')
+  const [busy, setBusy] = useState<'toggle' | 'test' | null>(null)
+
+  useEffect(() => {
+    let alive = true
+    getPushState()
+      .then((s) => alive && setState(s))
+      .catch(() => alive && setState('off'))
+    return () => {
+      alive = false
+    }
+  }, [])
+
+  const toggle = async () => {
+    setBusy('toggle')
+    try {
+      const next = state === 'on' ? await disablePush() : await enablePush()
+      setState(next)
+      if (next === 'on') toast.success('Avisos ativados neste aparelho.')
+      else if (state === 'on') toast.success('Avisos desativados neste aparelho.')
+    } catch (err) {
+      toast.error(err)
+    } finally {
+      setBusy(null)
+    }
+  }
+
+  const test = async () => {
+    setBusy('test')
+    try {
+      const r = await sendTestPush()
+      if (r.sent) toast.success('Notificação de teste enviada. Ela deve chegar em alguns segundos.')
+      else toast.error('Não foi possível entregar a notificação de teste.')
+    } catch (err) {
+      toast.error(err)
+    } finally {
+      setBusy(null)
+    }
+  }
+
+  const actionable = state === 'on' || state === 'off'
+  return (
+    <section className="glass space-y-4 p-6">
+      <div className="flex items-center gap-3">
+        <Smartphone className="size-5 text-gold-300" />
+        <h2 className="heading text-2xl">Avisos neste aparelho</h2>
+        {state === 'on' && <Badge tone="gold">Ativado</Badge>}
+      </div>
+      <div className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-white/5 bg-black/15 p-4">
+        <p className="max-w-md text-sm text-mist-400">{PUSH_MESSAGES[state]}</p>
+        {actionable && (
+          <div className="flex items-center gap-2">
+            {state === 'on' && (
+              <Button type="button" size="sm" variant="subtle" loading={busy === 'test'} disabled={!!busy} onClick={test}>
+                Enviar teste
+              </Button>
+            )}
+            <Button
+              type="button"
+              size="sm"
+              variant={state === 'on' ? 'subtle' : 'primary'}
+              loading={busy === 'toggle'}
+              disabled={!!busy}
+              onClick={toggle}
+            >
+              {state === 'on' ? 'Desativar' : 'Ativar avisos'}
+            </Button>
+          </div>
+        )}
+      </div>
+      <p className="text-xs text-mist-500">
+        A antecedência de cada tipo de aviso é a definida acima. Cada aparelho é ativado separadamente.
+      </p>
+    </section>
   )
 }
 
@@ -248,6 +340,8 @@ export default function SettingsPage() {
           </div>
         </section>
       </form>
+
+      <PushSection />
 
       <PasswordSection />
 
