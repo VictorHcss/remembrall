@@ -1,6 +1,10 @@
 # Lembrol
 
+[![CI](https://github.com/VictorHcss/remembrall/actions/workflows/ci.yml/badge.svg)](https://github.com/VictorHcss/remembrall/actions/workflows/ci.yml)
+
 > *Para que você nunca esqueça o que realmente importa.*
+
+**No ar:** <https://remembrall-theta.vercel.app> (uso pessoal).
 
 Assistente pessoal inspirado no Lembrol (Remembrall): uma esfera de vidro cuja fumaça
 muda de cor conforme o que você tem pendente. Ela fica **clara** quando está tudo em ordem,
@@ -35,6 +39,41 @@ calculado a partir dos dados cadastrados, não é decoração.
 
 ## Arquitetura
 
+### Na nuvem (só planos gratuitos)
+
+```
+ Celular / PC (PWA) ──HTTPS──▶ Vercel: React + service worker
+        ▲                          │ /api/* (proxy, mesma origem)
+        │                          ▼
+        │   cron-job.org ──▶ Render: FastAPI ──▶ Neon: PostgreSQL
+        │   (a cada 15 min,         │   └──────▶ Gemini (opcional)
+        │    X-Cron-Secret)         ▼ Web Push (VAPID)
+        └──── notificação ──── serviço de push (Google / Apple / Mozilla / Microsoft)
+```
+
+| Peça | Escolha | Por quê |
+|---|---|---|
+| Interface | Vercel, com proxy de `/api` para o Render | mesma origem para o navegador: sem CORS em produção e com o service worker controlando tudo num só domínio |
+| API | Render (Blueprint em [`render.yaml`](render.yaml)) | deploy a partir do git, só publica se o CI passar; segredos gerados pelo próprio Render |
+| Banco | Neon (PostgreSQL), na mesma região da API | Postgres gerenciado; a região igual derrubou a latência API↔banco de ~0,75 s para ~0,26 s |
+| Avisos | Web Push com VAPID + agendador externo | o plano grátis adormece a API; o cron-job.org a acorda e o envio é idempotente (cada aviso uma vez) |
+| App | PWA (vite-plugin-pwa, service worker próprio) | instala no celular sem loja; a API **nunca** é cacheada, só a interface |
+
+O passo a passo completo da publicação está em [`docs/deploy.md`](docs/deploy.md).
+
+### Decisões de segurança
+
+- **Configuração validada na subida:** em produção a API se recusa a iniciar com SQLite, `JWT_SECRET`
+  fraco, CORS para `localhost` ou `VAPID_SUBJECT` inválido, e desliga o `/docs`.
+- **Sessões revogáveis:** o JWT carrega uma impressão da senha; trocar a senha invalida os tokens
+  antigos em todos os aparelhos.
+- **Login com limite de tentativas** por e-mail e por IP (`429` com `Retry-After`).
+- **Push sem SSRF:** só aceita assinaturas dos serviços de push conhecidos, via HTTPS.
+- **Rota do agendador** protegida por segredo comparado em tempo constante.
+- **Esquema versionado:** migrações Alembic; o CI confere num PostgreSQL real que elas batem com os modelos.
+
+### Código
+
 ```
 remembrall/
 ├── backend/                 FastAPI + SQLAlchemy 2 + JWT
@@ -45,23 +84,31 @@ remembrall/
 │   │   ├── models.py        tabelas
 │   │   ├── schemas.py       validação (Pydantic)
 │   │   ├── security.py      bcrypt + JWT
-│   │   ├── routers/         auth, reminders, tasks, payments, appointments, overview, assistant
+│   │   ├── routers/         auth, reminders, tasks, payments, appointments, overview, assistant, push
 │   │   └── services/
 │   │       ├── items.py         duplicidade, atrasos, recorrência, histórico
 │   │       ├── recurrence.py    cálculo de próximas datas
 │   │       ├── overview.py      esfera, painel, notificações, calendário, busca
+│   │       ├── push.py          envio Web Push e disparo agendado
+│   │       ├── ratelimit.py     limite de tentativas de login
 │   │       └── assistant/       interpretador local (PT-BR) + Gemini
 │   ├── migrations/          migrações do banco (Alembic)
-│   ├── tests/               Pytest (API, recorrência, interpretador, configuração, migrações)
+│   ├── tests/               Pytest (API, recorrência, interpretador, configuração, migrações, push)
 │   └── scripts/
 │       ├── migrate.py       aplica as migrações
+│       ├── generate_vapid.py  gera as chaves do push
 │       └── seed_demo.py     conta de demonstração
 ├── frontend/                React 19 + TypeScript + Tailwind CSS 4 (Vite)
-│   └── src/
-│       ├── components/      Sphere, Layout, formulários, calendário, UI
-│       ├── pages/           uma página por item do menu
-│       └── lib/             cliente da API, estado global, formatação
-└── docker-compose.yml       PostgreSQL
+│   ├── src/
+│   │   ├── components/      Sphere, Layout, formulários, calendário, UI
+│   │   ├── pages/           uma página por item do menu
+│   │   ├── lib/             cliente da API, estado global, push, formatação
+│   │   └── sw.ts            service worker (cache da interface, push, cliques)
+│   └── vercel.json          proxy de /api, cache e cabeçalhos de segurança
+├── docs/deploy.md           guia de publicação (Neon, Render, Vercel, PWA, push, agendador)
+├── render.yaml              Blueprint da API no Render
+├── .github/workflows/ci.yml testes, migrações no PostgreSQL, tipos e build
+└── docker-compose.yml       PostgreSQL local
 ```
 
 ## Como rodar
@@ -189,7 +236,7 @@ Com `ENVIRONMENT=production`, a API **recusa iniciar** se encontrar SQLite, um `
 
 O arquivo [`render.yaml`](render.yaml) descreve a publicação da API no Render: instala as dependências, aplica as migrações, sobe o servidor e só publica depois que o CI passar.
 
-O passo a passo da publicação (Neon, Render e, nas próximas etapas, Vercel) está em [`docs/deploy.md`](docs/deploy.md).
+O passo a passo da publicação (Neon, Render, Vercel, PWA, notificações push e agendador) está em [`docs/deploy.md`](docs/deploy.md).
 
 ## Uso pessoal com segurança
 
@@ -197,7 +244,7 @@ O passo a passo da publicação (Neon, Render e, nas próximas etapas, Vercel) e
 - Gere um `JWT_SECRET` forte: `python -c "import secrets; print(secrets.token_urlsafe(48))"`.
 - Depois de criar sua conta, defina `ALLOW_REGISTRATION=false`.
 - A senha pode ser trocada em **Configurações → Trocar senha**. A troca encerra as sessões abertas em outros dispositivos.
-- As notificações push exigem as chaves VAPID (`python -m scripts.generate_vapid`); veja [`docs/deploy.md`](docs/deploy.md).
+- As notificações push exigem as chaves VAPID (`python -m scripts.generate_vapid`) e, para chegarem sozinhas, o agendador com o `CRON_SECRET`; veja [`docs/deploy.md`](docs/deploy.md).
 
 ## Próximos passos sugeridos
 

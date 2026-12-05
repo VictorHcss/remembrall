@@ -11,11 +11,11 @@ Celular / PC ──HTTPS──▶ Vercel (interface) ──/api──▶ Render 
 | 2. Banco e API | Neon + Render | concluída |
 | 3. Interface | Vercel | concluída |
 | 4. App instalável (PWA) | Vercel | concluída |
-| 5. Notificações push | Render | **este guia** |
-| 6. Agendador | cron-job.org | depois |
+| 5. Notificações push | Render | concluída |
+| 6. Agendador | cron-job.org | **este guia** |
 
-> **Segredos:** a URL do banco, o `JWT_SECRET` e a chave do Gemini são colados **só nos painéis** dos
-> serviços. Nunca os coloque no código, em issues ou em capturas de tela.
+> **Segredos:** a URL do banco, o `JWT_SECRET`, a chave do Gemini, a chave VAPID privada e o
+> `CRON_SECRET` são colados **só nos painéis** dos serviços. Nunca os coloque no código, em issues ou em capturas de tela.
 
 ---
 
@@ -368,3 +368,96 @@ Até a Etapa 6, os avisos de verdade só são disparados quando alguém chama o
 | No iPhone, a seção pede para instalar o app | o Lembrol foi aberto pelo Safari, não pelo ícone da Tela de Início |
 | API não sobe com `VAPID_SUBJECT deve ser...` | o valor precisa ser `https://dominio` (sem caminho) ou `mailto:email` |
 | Teste enviado, mas nada chega | modo "Não perturbe" ou economia de bateria ativa; no Android, confira as notificações do app Lembrol |
+
+---
+
+## Etapa 6 — Agendador (cron-job.org)
+
+Tempo estimado: 5 minutos.
+
+### Por que um agendador externo
+
+No plano gratuito, o Render **adormece** a API depois de 15 minutos sem acessos. Uma API dormindo
+não percebe que um lembrete venceu. O [cron-job.org](https://cron-job.org) (gratuito) chama a API a
+cada 15 minutos; a cada chamada ela confere os avisos de todos os usuários e envia os novos por push.
+
+```
+cron-job.org ──POST + X-Cron-Secret──▶ /api/internal/dispatch ──▶ push ──▶ aparelhos
+```
+
+- A rota é protegida pelo cabeçalho `X-Cron-Secret`. Sem ele, ou com valor errado, responde `401`
+  e não faz nada.
+- Se uma chamada falhar ou chegar duas vezes, nada se perde nem se repete: cada aviso é registrado
+  em `notification_deliveries` e só é enviado uma vez.
+- Efeito colateral: as chamadas mantêm a API **quase sempre acordada**, então o app abre rápido.
+  Um mês tem no máximo 744 horas, dentro das 750 horas grátis do Render (que valem para todos os
+  serviços gratuitos da conta somados).
+- Precisão: um aviso chega em até ~15 minutos depois de entrar no sino. Para lembretes, que já têm
+  antecedência configurável em **Configurações**, isso basta.
+
+### 6.1 Copiar o segredo do Render
+
+Em **Render → lembrol-api → Environment**, clique no ícone de olho de `CRON_SECRET` e copie o
+valor. Não o cole em nenhum outro lugar além do cron-job.org.
+
+### 6.2 Criar a tarefa no cron-job.org
+
+1. Crie uma conta em <https://cron-job.org> e clique em **Create cronjob**.
+2. Aba **Common**:
+
+   | Campo | Valor |
+   |---|---|
+   | Title | `Lembrol — avisos` |
+   | URL | `https://lembrol-api.onrender.com/api/internal/dispatch` |
+   | Execution schedule | **Every 15 minutes** |
+
+3. Aba **Advanced** (os nomes dos campos podem variar um pouco):
+
+   | Campo | Valor |
+   |---|---|
+   | Request method | `POST` |
+   | Headers | **Key** `X-Cron-Secret`, **Value** o segredo copiado |
+
+4. Em **Notifications**, ligue o aviso por e-mail quando a execução falhar (assim você sabe se o
+   segredo mudou ou a API caiu).
+5. Salve. Use **Test run** para conferir: a resposta deve ser `200` com um JSON parecido com
+
+   ```json
+   {"users": 1, "notifications": 0, "sent": 0, "failed": 0, "removed": 0}
+   ```
+
+   | Campo | Significado |
+   |---|---|
+   | `users` | pessoas com pelo menos um aparelho com avisos ativados |
+   | `notifications` | avisos novos entregues nesta rodada |
+   | `sent` / `failed` | envios por aparelho que deram certo / falharam |
+   | `removed` | assinaturas canceladas pelo aparelho e apagadas |
+
+   `notifications: 0` é normal quando não há nada novo para avisar.
+
+### 6.3 Conferir de ponta a ponta
+
+1. No Lembrol, crie um lembrete para daqui a **20 minutos**.
+2. Feche o app no celular.
+3. Em até ~15 minutos (conforme a antecedência de lembretes em **Configurações**), a notificação deve
+   chegar. Tocar nela abre a página de lembretes.
+
+No cron-job.org, a aba **History** mostra cada execução com o código de resposta e o JSON.
+
+### Trocar o segredo
+
+Se o `CRON_SECRET` vazar: gere um novo
+(`python -c "import secrets; print(secrets.token_urlsafe(32))"`), substitua no Render (**Save,
+rebuild, and deploy**) e depois no cabeçalho do cron-job.org. Até a troca nos dois lados, as
+execuções respondem `401`.
+
+### Problemas comuns
+
+| Sintoma no cron-job.org | Causa provável |
+|---|---|
+| `401` | cabeçalho com nome errado (precisa ser exatamente `X-Cron-Secret`) ou valor diferente do Render |
+| `503` "CRON_SECRET não configurado" | a variável não existe no Render |
+| `503` "Notificações push não configuradas" | faltam as chaves VAPID no Render (Etapa 5) |
+| `405 Method Not Allowed` | o método ficou em `GET`; precisa ser `POST` |
+| Timeout ou `502` de vez em quando | a API estava acordando; a próxima execução recupera os avisos pendentes |
+| `200`, mas o aviso não chega | confira `sent`/`failed` no JSON; se `users` for `0`, nenhum aparelho está com avisos ativados |
