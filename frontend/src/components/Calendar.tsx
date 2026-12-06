@@ -51,7 +51,7 @@ export default function Calendar({ types }: { types?: EntityType[] }) {
   const selectedItems = byDay.get(selected) ?? []
 
   return (
-    <div className="grid gap-6 lg:grid-cols-[1fr_20rem]">
+    <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]">
       <div>
         <div className="mb-4 flex items-center justify-between">
           <h3 className="heading text-2xl first-letter:uppercase">{monthLabel}</h3>

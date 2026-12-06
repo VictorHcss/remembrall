@@ -183,7 +183,7 @@ function PasswordSection() {
         <KeyRound className="size-5 text-gold-300" />
         <h2 className="heading text-2xl">Trocar senha</h2>
       </div>
-      <div className="grid gap-5 sm:grid-cols-3">
+      <div className="grid grid-cols-1 gap-5 sm:grid-cols-3">
         <Field label="Senha atual">
           <input
             type="password"
@@ -280,7 +280,7 @@ export default function SettingsPage() {
           <p className="text-sm text-mist-400">
             Antecedência dos avisos. Itens dentro dessa janela aparecem no sino e deixam a esfera rosada.
           </p>
-          <div className="grid gap-5 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
             <NumberField label="Pagamentos" value={form.payment_lead_days} onChange={(n) => set('payment_lead_days', n)} unit="dias antes do vencimento" max={60} />
             <NumberField label="Tarefas" value={form.task_lead_hours} onChange={(n) => set('task_lead_hours', n)} unit="horas antes do prazo" max={720} />
             <NumberField label="Compromissos" value={form.appointment_lead_minutes} onChange={(n) => set('appointment_lead_minutes', n)} unit="minutos antes" max={20160} />

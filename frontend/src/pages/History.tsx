@@ -89,9 +89,9 @@ export default function HistoryPage() {
                   return (
                     <div key={a.id} className="flex items-center gap-3 px-4 py-3">
                       <TypeIcon type={a.entity_type} />
-                      <p className="min-w-0 flex-1 truncate text-sm text-cream-100">{a.summary}</p>
-                      <Icon className={`size-4 ${a.action === 'deleted' ? 'text-mist-500' : a.action === 'created' ? 'text-gold-300' : 'text-emerald-300'}`} />
-                      <span className="w-12 text-right text-xs text-mist-500">
+                      <p className="line-clamp-2 min-w-0 flex-1 text-sm break-words text-cream-100">{a.summary}</p>
+                      <Icon className={`size-4 shrink-0 ${a.action === 'deleted' ? 'text-mist-500' : a.action === 'created' ? 'text-gold-300' : 'text-emerald-300'}`} />
+                      <span className="w-11 shrink-0 text-right text-xs text-mist-500">
                         {new Intl.DateTimeFormat('pt-BR', { hour: '2-digit', minute: '2-digit' }).format(new Date(a.created_at))}
                       </span>
                     </div>

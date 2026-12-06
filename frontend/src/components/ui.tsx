@@ -184,8 +184,10 @@ export function Modal({
     if (!open) return
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose()
     document.addEventListener('keydown', onKey)
-    const first = ref.current?.querySelector<HTMLElement>('input, select, textarea, button[type=submit]')
-    first?.focus()
+    // No celular, focar o primeiro campo abriria o teclado e cobriria metade do formulário.
+    if (window.matchMedia('(pointer: fine)').matches) {
+      ref.current?.querySelector<HTMLElement>('input, select, textarea, button[type=submit]')?.focus()
+    }
     return () => document.removeEventListener('keydown', onKey)
   }, [open, onClose])
   if (!open) return null
@@ -197,7 +199,7 @@ export function Modal({
         role="dialog"
         aria-modal="true"
         aria-label={title}
-        className={`glass-strong animate-fade-up relative max-h-[92vh] w-full overflow-y-auto rounded-b-none p-6 sm:rounded-2xl ${width}`}
+        className={`glass-strong animate-fade-up relative max-h-[92dvh] w-full overflow-y-auto overscroll-contain rounded-b-none p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] sm:rounded-2xl sm:p-6 ${width}`}
       >
         <div className="mb-5 flex items-center justify-between">
           <h2 className="heading text-2xl">{title}</h2>
@@ -256,14 +258,14 @@ export function Tabs<T extends string>({
   tabs: { value: T; label: string; count?: number }[]
 }) {
   return (
-    <div className="inline-flex rounded-xl border border-white/10 bg-black/20 p-1" role="tablist">
+    <div className="inline-flex max-w-full overflow-x-auto rounded-xl border border-white/10 bg-black/20 p-1 [scrollbar-width:none]" role="tablist">
       {tabs.map((t) => (
         <button
           key={t.value}
           role="tab"
           aria-selected={value === t.value}
           onClick={() => onChange(t.value)}
-          className={`rounded-lg px-3 py-1.5 text-sm transition ${
+          className={`shrink-0 rounded-lg px-3 py-1.5 text-sm whitespace-nowrap transition ${
             value === t.value ? 'bg-white/10 text-cream-50 shadow' : 'text-mist-400 hover:text-cream-100'
           }`}
         >

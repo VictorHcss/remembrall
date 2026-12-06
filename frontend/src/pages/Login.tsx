@@ -36,7 +36,7 @@ export default function Login() {
   }
 
   return (
-    <div className="grid min-h-screen lg:grid-cols-2">
+    <div className="grid min-h-screen grid-cols-1 lg:grid-cols-2">
       <section className="relative hidden flex-col items-center justify-center overflow-hidden lg:flex">
         <Sphere state="attention" size={320} float />
         <blockquote className="mt-16 max-w-sm text-center">

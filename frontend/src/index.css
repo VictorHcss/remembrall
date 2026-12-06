@@ -60,7 +60,7 @@
     @apply rounded-2xl border border-white/10 bg-wine-900/80 shadow-[0_20px_60px_rgb(0_0_0/0.55)] backdrop-blur-2xl;
   }
   .field {
-    @apply w-full rounded-xl border border-white/10 bg-black/25 px-3.5 py-2.5 text-sm text-cream-50 placeholder:text-mist-500 transition focus:border-gold-400/60 focus:bg-black/35 focus:outline-none;
+    @apply w-full rounded-xl border border-white/10 bg-black/25 px-3.5 py-2.5 text-base text-cream-50 sm:text-sm placeholder:text-mist-500 transition focus:border-gold-400/60 focus:bg-black/35 focus:outline-none;
   }
   .label {
     @apply mb-1.5 block text-xs font-medium tracking-wide text-mist-400 uppercase;

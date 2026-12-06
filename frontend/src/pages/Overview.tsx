@@ -92,7 +92,7 @@ export default function Overview() {
       </div>
 
       {/* Esfera ao centro, resumo ao redor */}
-      <section className="grid items-center gap-4 lg:grid-cols-[1fr_auto_1fr]">
+      <section className="grid grid-cols-1 items-center gap-4 lg:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]">
         <div className="order-2 grid grid-cols-2 gap-4 lg:order-1 lg:grid-cols-1">
           <Stat icon={<CheckSquare className="size-5" />} label="Tarefas pendentes" value={counts.pending_tasks} to="/tarefas" />
           <Stat
@@ -157,18 +157,18 @@ export default function Overview() {
         <>
           <section id="nao-se-esqueca" className="glass relative overflow-hidden p-5">
             <div className="pointer-events-none absolute -top-24 -right-24 size-64 rounded-full bg-ruby-500/10 blur-3xl" />
-            <div className="mb-3 flex items-baseline justify-between px-2">
-              <h2 className="heading text-3xl italic">Não se esqueça!</h2>
+            <div className="mb-3 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 px-2">
+              <h2 className="heading text-3xl whitespace-nowrap italic">Não se esqueça!</h2>
               <span className="text-xs text-mist-500">atrasados e próximos 3 dias</span>
             </div>
             {data.dont_forget.length === 0 ? (
               <p className="px-2 py-6 text-sm text-mist-400">Nada urgente nos próximos dias. Aproveite.</p>
             ) : (
-              <div className="grid gap-x-6 md:grid-cols-2">{data.dont_forget.map((i) => <AgendaRow key={`${i.type}-${i.id}`} item={i} />)}</div>
+              <div className="grid grid-cols-1 gap-x-6 md:grid-cols-2">{data.dont_forget.map((i) => <AgendaRow key={`${i.type}-${i.id}`} item={i} />)}</div>
             )}
           </section>
 
-          <div className="grid gap-4 lg:grid-cols-3">
+          <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
             <Section title="Próximos pagamentos" to="/pagamentos" empty={!data.next_payments.length}>
               {rows(data.next_payments)}
             </Section>

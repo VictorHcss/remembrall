@@ -66,7 +66,7 @@ function DraftFields({ d }: { d: Draft }) {
   }
   if (v.recurrence && v.recurrence !== 'none') rows.push(['Repete', RECURRENCE_LABEL[v.recurrence as Recurrence]])
   return (
-    <dl className="mt-3 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
+    <dl className="mt-3 grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1 text-sm">
       {rows.map(([k, val]) => (
         <div key={k} className="contents">
           <dt className="text-mist-500">{k}</dt>
@@ -149,7 +149,7 @@ export default function Assistant() {
   }
 
   return (
-    <div className="flex h-[calc(100vh-8.5rem)] flex-col">
+    <div className="flex h-[calc(100dvh-8.5rem)] flex-col">
       <PageHeader
         title="Assistente"
         subtitle={
@@ -203,7 +203,7 @@ export default function Assistant() {
                   <p className="text-sm text-cream-100">{m.text}</p>
                   {!!m.drafts?.length && (
                     <>
-                      <div className="mt-3 grid gap-3 md:grid-cols-2">
+                      <div className="mt-3 grid grid-cols-1 gap-3 md:grid-cols-2">
                         {m.drafts.map((d, i) => (
                           <div
                             key={i}

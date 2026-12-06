@@ -47,7 +47,7 @@ export function EditorProvider({ children }: { children: ReactNode }) {
   }
 
   const Form = req ? FORMS[req.type] : null
-  const heading = req ? (req.title ?? `${req.id ? 'Editar' : 'Novo'} ${TYPE_LABEL[req.type].toLowerCase()}`) : ''
+  const heading = req ? (req.title ?? `${req.id ? 'Editar' : req.type === 'task' ? 'Nova' : 'Novo'} ${TYPE_LABEL[req.type].toLowerCase()}`) : ''
 
   return (
     <EditorCtx.Provider value={setReq}>

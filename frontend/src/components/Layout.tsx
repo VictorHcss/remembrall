@@ -291,6 +291,16 @@ function Toasts() {
 
 export default function Layout() {
   const [mobileOpen, setMobileOpen] = useState(false)
+  useEffect(() => {
+    if (!mobileOpen) return
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setMobileOpen(false)
+    document.addEventListener('keydown', onKey)
+    document.body.style.overflow = 'hidden' // a página de trás não rola com o menu aberto
+    return () => {
+      document.removeEventListener('keydown', onKey)
+      document.body.style.overflow = ''
+    }
+  }, [mobileOpen])
   return (
     <div className="flex min-h-screen">
       <aside className="sticky top-0 hidden h-screen w-64 shrink-0 border-r border-white/5 bg-black/20 backdrop-blur-xl lg:block">
@@ -299,7 +309,7 @@ export default function Layout() {
       {mobileOpen && (
         <div className="fixed inset-0 z-50 lg:hidden">
           <div className="absolute inset-0 bg-black/60" onClick={() => setMobileOpen(false)} />
-          <aside className="glass-strong animate-fade-up absolute inset-y-0 left-0 w-72 rounded-none">
+          <aside className="glass-strong animate-fade-up absolute inset-y-0 left-0 w-72 max-w-[85vw] overflow-y-auto rounded-none">
             <Sidebar onNavigate={() => setMobileOpen(false)} />
           </aside>
         </div>
