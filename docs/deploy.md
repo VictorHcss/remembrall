@@ -367,6 +367,7 @@ Até a Etapa 6, os avisos de verdade só são disparados quando alguém chama o
 | "As notificações estão bloqueadas para o Lembrol." | a permissão foi negada: libere nas configurações do celular (Notificações → Lembrol) ou do site no navegador |
 | No iPhone, a seção pede para instalar o app | o Lembrol foi aberto pelo Safari, não pelo ícone da Tela de Início |
 | API não sobe com `VAPID_SUBJECT deve ser...` | o valor precisa ser `https://dominio` (sem caminho) ou `mailto:email` |
+| Aviso só aparece ao abrir o app ou desbloquear o celular | economia de bateria segurando o navegador: no Android, em Configurações → Apps → Chrome (ou o navegador usado) → Bateria, escolha **Sem restrições** |
 | Teste enviado, mas nada chega | modo "Não perturbe" ou economia de bateria ativa; no Android, confira as notificações do app Lembrol |
 
 ---

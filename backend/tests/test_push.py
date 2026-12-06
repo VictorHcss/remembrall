@@ -189,4 +189,6 @@ def test_real_encryption_and_vapid_signature(monkeypatch, push_off):
     assert captured["url"] == FCM
     assert captured["headers"]["content-encoding"] == "aes128gcm"
     assert captured["headers"]["authorization"].startswith("vapid t=")
+    # Prioridade alta: senão o Android adia a entrega até o aparelho ser desbloqueado.
+    assert {k.lower(): v for k, v in captured["headers"].items()}["urgency"] == "high"
     assert b"Teste" not in captured["data"]  # o conteúdo vai criptografado

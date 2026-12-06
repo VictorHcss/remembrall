@@ -49,6 +49,8 @@ def _send_one(sub: PushSubscription, payload: dict) -> str:
             vapid_private_key=s.vapid_private_key,
             vapid_claims={"sub": s.vapid_subject},  # dicionário novo a cada envio: a biblioteca o altera
             ttl=TTL_SECONDS,
+            # Sem "high", o Android (modo soneca) segura o aviso até o aparelho ser usado.
+            headers={"Urgency": "high"},
             timeout=10,
         )
         return "ok"
