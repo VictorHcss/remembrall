@@ -287,7 +287,7 @@ Tempo estimado: 10 minutos.
 ### Como funciona
 
 ```
-cron-job.org ──(a cada 15 min, Etapa 6)──▶ API /api/internal/dispatch
+cron-job.org ──(a cada 10 min, Etapa 6)──▶ API /api/internal/dispatch
                                                │ calcula os avisos (a mesma lógica do sino)
                                                ▼
                        serviço de push do aparelho (Google / Apple / Mozilla / Microsoft)
@@ -357,7 +357,7 @@ Repita no computador, se quiser receber lá também.
 | `POST /api/internal/dispatch` sem o cabeçalho `X-Cron-Secret` | `401 Não autorizado` |
 
 Até a Etapa 6, os avisos de verdade só são disparados quando alguém chama o
-`/api/internal/dispatch`. O agendador da próxima etapa faz isso a cada 15 minutos.
+`/api/internal/dispatch`. O agendador da próxima etapa faz isso a cada 10 minutos.
 
 ### Problemas comuns
 
@@ -380,7 +380,7 @@ Tempo estimado: 5 minutos.
 
 No plano gratuito, o Render **adormece** a API depois de 15 minutos sem acessos. Uma API dormindo
 não percebe que um lembrete venceu. O [cron-job.org](https://cron-job.org) (gratuito) chama a API a
-cada 15 minutos; a cada chamada ela confere os avisos de todos os usuários e envia os novos por push.
+cada 10 minutos; a cada chamada ela confere os avisos de todos os usuários e envia os novos por push.
 
 ```
 cron-job.org ──POST + X-Cron-Secret──▶ /api/internal/dispatch ──▶ push ──▶ aparelhos
@@ -390,10 +390,14 @@ cron-job.org ──POST + X-Cron-Secret──▶ /api/internal/dispatch ──�
   e não faz nada.
 - Se uma chamada falhar ou chegar duas vezes, nada se perde nem se repete: cada aviso é registrado
   em `notification_deliveries` e só é enviado uma vez.
-- Efeito colateral: as chamadas mantêm a API **quase sempre acordada**, então o app abre rápido.
+- **Por que 10 e não 15 minutos:** com 15, a API às vezes adormece um instante antes da chamada. O
+  Render responde a essa chamada com uma página de "acordando", o disparo não acontece e a API volta
+  a dormir antes da seguinte, num ciclo em que os avisos só saem quando você abre o app. Com 10
+  minutos ela nunca chega a dormir.
+- Efeito colateral: as chamadas mantêm a API **sempre acordada**, então o app abre rápido.
   Um mês tem no máximo 744 horas, dentro das 750 horas grátis do Render (que valem para todos os
   serviços gratuitos da conta somados).
-- Precisão: um aviso chega em até ~15 minutos depois de entrar no sino. Para lembretes, que já têm
+- Precisão: um aviso chega em até ~10 minutos depois de entrar no sino. Para lembretes, que já têm
   antecedência configurável em **Configurações**, isso basta.
 
 ### 6.1 Copiar o segredo do Render
@@ -410,7 +414,7 @@ valor. Não o cole em nenhum outro lugar além do cron-job.org.
    |---|---|
    | Title | `Lembrol — avisos` |
    | URL | `https://lembrol-api.onrender.com/api/internal/dispatch` |
-   | Execution schedule | **Every 15 minutes** |
+   | Execution schedule | **Every 10 minutes** |
 
 3. Aba **Advanced** (os nomes dos campos podem variar um pouco):
 
@@ -440,7 +444,7 @@ valor. Não o cole em nenhum outro lugar além do cron-job.org.
 
 1. No Lembrol, crie um lembrete para daqui a **20 minutos**.
 2. Feche o app no celular.
-3. Em até ~15 minutos (conforme a antecedência de lembretes em **Configurações**), a notificação deve
+3. Em até ~10 minutos (conforme a antecedência de lembretes em **Configurações**), a notificação deve
    chegar. Tocar nela abre a página de lembretes.
 
 No cron-job.org, a aba **History** mostra cada execução com o código de resposta e o JSON.
@@ -460,5 +464,6 @@ execuções respondem `401`.
 | `503` "CRON_SECRET não configurado" | a variável não existe no Render |
 | `503` "Notificações push não configuradas" | faltam as chaves VAPID no Render (Etapa 5) |
 | `405 Method Not Allowed` | o método ficou em `GET`; precisa ser `POST` |
-| Timeout ou `502` de vez em quando | a API estava acordando; a próxima execução recupera os avisos pendentes |
+| Timeout, `502` ou "output too large" de vez em quando | a API estava dormindo e o Render respondeu com a página de "acordando"; se acontecer sempre, confira se o intervalo é de 10 minutos |
+| Avisos só chegam quando você abre o app | o intervalo está em 15 minutos ou mais: a API dorme entre as chamadas (veja acima) |
 | `200`, mas o aviso não chega | confira `sent`/`failed` no JSON; se `users` for `0`, nenhum aparelho está com avisos ativados |

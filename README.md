@@ -46,7 +46,7 @@ calculado a partir dos dados cadastrados, não é decoração.
         ▲                          │ /api/* (proxy, mesma origem)
         │                          ▼
         │   cron-job.org ──▶ Render: FastAPI ──▶ Neon: PostgreSQL
-        │   (a cada 15 min,         │   └──────▶ Gemini (opcional)
+        │   (a cada 10 min,         │   └──────▶ Gemini (opcional)
         │    X-Cron-Secret)         ▼ Web Push (VAPID)
         └──── notificação ──── serviço de push (Google / Apple / Mozilla / Microsoft)
 ```

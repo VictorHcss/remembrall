@@ -78,7 +78,7 @@ def send_test(user: User = Depends(get_current_user), db: Session = Depends(get_
 
 @internal.post("/dispatch", response_model=DispatchOut)
 def dispatch(x_cron_secret: str | None = Header(default=None), db: Session = Depends(get_db)):
-    """Chamado pelo agendador externo (ex.: a cada 15 min). Protegido por um segredo no cabeçalho."""
+    """Chamado pelo agendador externo (ex.: a cada 10 min). Protegido por um segredo no cabeçalho."""
     expected = get_settings().cron_secret
     if not expected:
         raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "CRON_SECRET não configurado")
