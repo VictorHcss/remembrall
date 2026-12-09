@@ -5,6 +5,9 @@ import { VitePWA } from 'vite-plugin-pwa'
 
 const THEME = '#14070b'
 
+// Endereço da API local; mude com API_TARGET se a porta 8000 estiver ocupada.
+const API_TARGET = process.env.API_TARGET ?? 'http://127.0.0.1:8000'
+
 export default defineConfig({
   plugins: [
     react(),
@@ -54,13 +57,13 @@ export default defineConfig({
   server: {
     port: 5173,
     proxy: {
-      '/api': { target: 'http://127.0.0.1:8000', changeOrigin: false },
+      '/api': { target: API_TARGET, changeOrigin: false },
     },
   },
   preview: {
     port: 4173,
     proxy: {
-      '/api': { target: 'http://127.0.0.1:8000', changeOrigin: false },
+      '/api': { target: API_TARGET, changeOrigin: false },
     },
   },
 })
