@@ -7,7 +7,7 @@ import Calendar from '../components/Calendar'
 import { useEditor } from '../components/EntityEditor'
 import { Button, EmptyState, ErrorBox, Spinner } from '../components/ui'
 import { get } from '../lib/api'
-import { fmtLong, greeting, money } from '../lib/format'
+import { fmtDayNumeric, fmtLong, greeting, money } from '../lib/format'
 import { useApp, useResource } from '../lib/store'
 import type { AgendaItem, Dashboard } from '../lib/types'
 
@@ -28,7 +28,7 @@ function Stat({
   icon: ReactNode
   label: string
   value: ReactNode
-  hint?: string
+  hint?: ReactNode
   to: string
   alert?: boolean
 }) {
@@ -77,6 +77,7 @@ export default function Overview() {
 
   const { counts, sphere } = data
   const state = STATE_TEXT[sphere.state]
+  const nextPayment = data.next_payments[0]
   const rows = (items: AgendaItem[]) => items.map((i) => <AgendaRow key={`${i.type}-${i.id}`} item={i} showType={false} />)
   const nothingYet =
     counts.pending_tasks + counts.upcoming_payments + counts.upcoming_appointments + counts.important_reminders + counts.overdue === 0 &&
@@ -99,7 +100,14 @@ export default function Overview() {
             icon={<Wallet className="size-5" />}
             label="Próximos pagamentos"
             value={counts.upcoming_payments}
-            hint={`${money(data.upcoming_payments_total)} em 30 dias`}
+            hint={
+              <>
+                {money(data.upcoming_payments_total)} em 30 dias
+                {nextPayment?.date && (
+                  <span className="mt-0.5 block text-gold-300/90">Próximo vence {fmtDayNumeric(nextPayment.date)}</span>
+                )}
+              </>
+            }
             to="/pagamentos"
           />
         </div>

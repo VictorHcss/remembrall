@@ -59,6 +59,11 @@
   .glass-strong {
     @apply rounded-2xl border border-white/10 bg-wine-900/80 shadow-[0_20px_60px_rgb(0_0_0/0.55)] backdrop-blur-2xl;
   }
+  /* Menus que abrem do cabeçalho: fundo quase opaco, porque o desfoque não funciona dentro de
+     um elemento que já tem desfoque (o cabeçalho) e o conteúdo de trás apareceria. */
+  .popover {
+    @apply rounded-2xl border border-white/10 bg-wine-950/[0.97] shadow-[0_20px_60px_rgb(0_0_0/0.6)];
+  }
   .field {
     @apply w-full rounded-xl border border-white/10 bg-black/25 px-3.5 py-2.5 text-base text-cream-50 sm:text-sm placeholder:text-mist-500 transition focus:border-gold-400/60 focus:bg-black/35 focus:outline-none;
   }

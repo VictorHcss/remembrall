@@ -114,6 +114,20 @@ export function dueText(day: string) {
   return `venceu há ${-diff} ${diff === -1 ? 'dia' : 'dias'}`
 }
 
+const numericDayFmt = new Intl.DateTimeFormat('pt-BR', { day: '2-digit', month: '2-digit' })
+export const fmtDayNumeric = (day: string) => numericDayFmt.format(parseDay(day))
+
+/** Vencimento com a data e a distância: "vence 11/12 (em 2 dias)", "venceu 04/12 (há 5 dias)". */
+export function dueWithDate(day: string) {
+  const d = parseDay(day)
+  const diff = dayDiff(d)
+  const date = numericDayFmt.format(d)
+  if (diff === 0) return `vence hoje (${date})`
+  if (diff === 1) return `vence amanhã (${date})`
+  if (diff > 1) return `vence ${date} (em ${diff} dias)`
+  return `venceu ${date} (há ${-diff} ${diff === -1 ? 'dia' : 'dias'})`
+}
+
 /** ISO (UTC) → valor para <input type="datetime-local"> no fuso do navegador. */
 export function toLocalInput(iso: string | null | undefined) {
   if (!iso) return ''

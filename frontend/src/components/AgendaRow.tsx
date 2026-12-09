@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import { TYPE_ICON } from './EntityEditor'
 import { Badge, IconButton } from './ui'
 import { completeEntity } from '../lib/entities'
-import { CATEGORY_LABEL, dueText, fmtDateTime, fmtDay, money, TYPE_LABEL, TYPE_ROUTE } from '../lib/format'
+import { CATEGORY_LABEL, dueWithDate, fmtDateTime, fmtDay, money, TYPE_LABEL, TYPE_ROUTE } from '../lib/format'
 import { useApp, useToast } from '../lib/store'
 import type { AgendaItem, Category } from '../lib/types'
 
@@ -32,7 +32,7 @@ export default function AgendaRow({ item, showType = true, recurring }: { item: 
 
   const subtitle =
     item.type === 'payment'
-      ? `${money(item.amount)} · ${item.date ? dueText(item.date) : ''}`
+      ? `${money(item.amount)} · ${item.date ? dueWithDate(item.date) : ''}`
       : item.type === 'appointment'
         ? [fmtDateTime(item.when), item.subtitle].filter(Boolean).join(' · ')
         : [fmtDateTime(item.when), item.subtitle ? CATEGORY_LABEL[item.subtitle as Category] ?? item.subtitle : null]
@@ -61,12 +61,12 @@ export default function AgendaRow({ item, showType = true, recurring }: { item: 
           {item.title}
           {recurring && <Repeat className="ml-1.5 inline size-3 text-mist-500" />}
         </p>
-        <p className="truncate text-xs text-mist-400">
+        <p className="line-clamp-2 text-xs break-words text-mist-400 sm:line-clamp-1">
           {showType && <span className="text-mist-500">{TYPE_LABEL[item.type]} · </span>}
           {item.type === 'payment' && !item.date ? fmtDay(item.date) : subtitle}
         </p>
       </button>
-      <div className="flex items-center gap-1.5">
+      <div className="flex shrink-0 items-center gap-1.5">
         {item.overdue && <Badge tone="red">Atrasado</Badge>}
         {!item.overdue && item.priority === 'high' && !item.done && <Badge tone="gold">Importante</Badge>}
         {canComplete && (

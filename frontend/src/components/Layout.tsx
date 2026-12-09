@@ -129,7 +129,7 @@ function GlobalSearch() {
         aria-label="Buscar em lembretes, tarefas, pagamentos e compromissos"
       />
       {open && debounced.trim().length >= 2 && (
-        <div className="glass-strong animate-fade-up absolute top-12 right-0 left-0 z-40 max-h-96 overflow-y-auto p-2">
+        <div className="popover animate-fade-up absolute top-12 right-0 left-0 z-40 max-h-[min(24rem,70dvh)] overflow-y-auto p-2">
           {results.length === 0 ? (
             <p className="px-3 py-4 text-sm text-mist-400">Nada encontrado para “{debounced}”.</p>
           ) : (
@@ -173,12 +173,13 @@ function NotificationBell() {
         )}
       </button>
       {open && (
-        <div className="glass-strong animate-fade-up absolute top-12 right-0 z-40 w-[22rem] max-w-[calc(100vw-2rem)] p-2">
+        // No celular o painel ocupa a largura da tela; ancorado no sino, ele sairia pela esquerda.
+        <div className="popover animate-fade-up fixed inset-x-3 top-16 z-40 p-2 sm:absolute sm:inset-x-auto sm:top-12 sm:right-0 sm:w-[22rem]">
           <p className="px-3 pt-2 pb-1 text-xs font-medium tracking-wide text-mist-400 uppercase">Notificações</p>
           {notifications.length === 0 ? (
             <p className="px-3 py-6 text-center text-sm text-mist-400">Nenhum aviso no momento.</p>
           ) : (
-            <div className="max-h-96 overflow-y-auto">
+            <div className="max-h-[min(24rem,65dvh)] overflow-y-auto overscroll-contain">
               {notifications.map((n) => {
                 const Icon = TYPE_ICON[n.type as EntityType]
                 return (
@@ -194,7 +195,7 @@ function NotificationBell() {
                       <p className="truncate text-sm text-cream-50">{n.title}</p>
                       <p className={`text-xs ${n.level === 'overdue' ? 'text-rose-300' : 'text-mist-400'}`}>{n.message}</p>
                     </button>
-                    <IconButton label="Dispensar aviso" onClick={() => dismissNotification(n.key)} className="size-7">
+                    <IconButton label="Dispensar aviso" onClick={() => dismissNotification(n.key)} className="size-9 shrink-0 sm:size-7">
                       <X className="size-3.5" />
                     </IconButton>
                   </div>
@@ -231,7 +232,7 @@ function QuickAdd() {
         <span className="hidden sm:inline">Adicionar</span>
       </button>
       {open && (
-        <div role="menu" className="glass-strong animate-fade-up absolute top-12 right-0 z-40 w-56 p-1.5">
+        <div role="menu" className="popover animate-fade-up absolute top-12 right-0 z-40 w-56 p-1.5">
           {types.map((t) => {
             const Icon = TYPE_ICON[t]
             return (
