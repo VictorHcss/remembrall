@@ -174,6 +174,32 @@ def test_payment_overdue_never_auto_paid_and_series_continues(client, auth):
     assert len(client.get("/api/payments", headers=auth).json()) == len(items)
 
 
+def test_concurrent_materialization_does_not_fail(client, auth, monkeypatch):
+    """Painel e sino abrem juntos e tentam criar a mesma ocorrência; o segundo não pode virar 409."""
+    from sqlalchemy.exc import IntegrityError
+
+    from app.services import items
+
+    due = today_sp() - timedelta(days=40)
+    client.post(
+        "/api/payments",
+        json={"payee": "Internet", "amount": "99.90", "due_date": due.isoformat(), "recurrence": "monthly"},
+        headers=auth,
+    )
+    real = items.spawn_next
+
+    def other_request_won(*args, **kwargs):
+        raise IntegrityError("INSERT", {}, Exception("uq_payment_occurrence"))
+
+    monkeypatch.setattr(items, "spawn_next", other_request_won)
+    assert client.get("/api/notifications", headers=auth).status_code == 200
+    assert client.get("/api/dashboard", headers=auth).status_code == 200
+
+    monkeypatch.setattr(items, "spawn_next", real)
+    payments = client.get("/api/payments", headers=auth).json()
+    assert date.fromisoformat(payments[-1]["due_date"]) >= today_sp()
+
+
 def test_pay_spawns_next_occurrence_with_anchor_day(client, auth):
     due = date(today_sp().year + 1, 1, 31)
     p = client.post(
@@ -314,3 +340,14 @@ def test_assistant_flags_duplicates(client, auth):
     assert created.status_code == 201
     again = client.post("/api/assistant/interpret", json={"message": msg}, headers=auth).json()["drafts"][0]
     assert again["duplicate_of"] == created.json()["id"]
+
+
+def test_overdue_message_switches_to_days():
+    from datetime import timezone
+
+    from app.services.overview import _until_msg
+
+    now = datetime(2026, 12, 9, 12, 0, tzinfo=timezone.utc)
+    assert _until_msg(now - timedelta(minutes=30), now, "Prazo") == "Atrasado"
+    assert _until_msg(now - timedelta(hours=5), now, "Prazo") == "Atrasado há 5 horas"
+    assert _until_msg(now - timedelta(hours=67), now, "Prazo") == "Atrasado há 2 dias"

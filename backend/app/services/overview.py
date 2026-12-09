@@ -232,7 +232,11 @@ def _until_msg(target: datetime, now: datetime, verb: str) -> str:
     minutes = int((target - now).total_seconds() // 60)
     if minutes < 0:
         hours = -minutes // 60
-        return "Atrasado" if hours < 1 else f"Atrasado há {plural(hours, 'hora', 'horas')}"
+        if hours < 1:
+            return "Atrasado"
+        if hours < 48:
+            return f"Atrasado há {plural(hours, 'hora', 'horas')}"
+        return f"Atrasado há {plural(hours // 24, 'dia', 'dias')}"
     if minutes < 60:
         return f"{verb} em {plural(max(minutes, 1), 'minuto', 'minutos')}"
     hours = minutes // 60

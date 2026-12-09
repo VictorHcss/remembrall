@@ -5,6 +5,7 @@ from datetime import date, datetime
 from typing import Literal
 
 from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from ..models import (
@@ -181,16 +182,22 @@ def materialize_payments(db: Session, user: User, today: date, max_steps: int = 
     for p in rows:
         latest[p.series_id] = p
     created = 0
-    for p in latest.values():
-        steps = 0
-        current = p
-        while current.recurrence != Recurrence.none and current.due_date < today and steps < max_steps:
-            nxt = spawn_next(db, user, current)
-            if nxt is None:
-                break
-            current, steps, created = nxt, steps + 1, created + 1
-    if created:
-        db.commit()
+    try:
+        for p in latest.values():
+            steps = 0
+            current = p
+            while current.recurrence != Recurrence.none and current.due_date < today and steps < max_steps:
+                nxt = spawn_next(db, user, current)
+                if nxt is None:
+                    break
+                current, steps, created = nxt, steps + 1, created + 1
+        if created:
+            db.commit()
+    except IntegrityError:
+        # Outra requisição simultânea (ex.: painel e sino ao abrir o app) criou as mesmas ocorrências
+        # primeiro. O resultado é o mesmo: descarta a tentativa e segue com o que está no banco.
+        db.rollback()
+        return 0
     return created
 
 
