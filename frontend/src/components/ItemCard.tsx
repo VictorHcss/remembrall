@@ -35,7 +35,7 @@ export function ItemCard({
   onToggle?: () => void
   toggleLabel?: string
   onEdit: () => void
-  onDelete: () => void
+  onDelete?: () => void
 }) {
   const [params] = useSearchParams()
   const focused = params.get('focus') === String(id)
@@ -75,9 +75,11 @@ export function ItemCard({
         <IconButton label={`Editar ${TYPE_LABEL[type].toLowerCase()}`} onClick={onEdit}>
           <Pencil className="size-4" />
         </IconButton>
-        <IconButton label={`Excluir ${TYPE_LABEL[type].toLowerCase()}`} tone="danger" onClick={onDelete}>
-          <Trash2 className="size-4" />
-        </IconButton>
+        {onDelete && (
+          <IconButton label={`Excluir ${TYPE_LABEL[type].toLowerCase()}`} tone="danger" onClick={onDelete}>
+            <Trash2 className="size-4" />
+          </IconButton>
+        )}
       </div>
     </div>
   )

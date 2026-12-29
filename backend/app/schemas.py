@@ -217,6 +217,8 @@ class PaymentOut(ORMModel):
     status: PaymentStatus
     paid_at: datetime | None
     series_id: str
+    purchase_id: int | None = None
+    installment_number: int | None = None
     overdue: bool = False
     created_at: datetime
 
@@ -227,6 +229,84 @@ class PaymentSummary(BaseModel):
     overdue_count: int
     paid_this_month_total: Decimal
     due_next_30_days_total: Decimal
+
+
+# ---------- Compras parceladas ----------
+
+PurchaseTitle = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=180)]
+Responsible = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=120)]
+InstallmentCount = Annotated[int, Field(ge=1, le=120)]
+
+
+class PurchaseCreate(BaseModel):
+    title: PurchaseTitle
+    total: Money
+    purchase_date: date
+    first_due_date: date
+    installments_count: InstallmentCount
+    responsible: Responsible
+    payment_method: PaymentMethod
+    description: OptText = None
+    # Para cadastrar uma compra em andamento: as primeiras N parcelas já entram como pagas.
+    paid_installments: int = Field(0, ge=0)
+
+    @model_validator(mode="after")
+    def _paid_within_count(self):
+        if self.paid_installments > self.installments_count:
+            raise ValueError("Há mais parcelas pagas do que parcelas na compra")
+        return self
+
+
+class PurchaseUpdate(BaseModel):
+    title: PurchaseTitle | None = None
+    total: Money | None = None
+    purchase_date: date | None = None
+    first_due_date: date | None = None
+    installments_count: InstallmentCount | None = None
+    responsible: Responsible | None = None
+    payment_method: PaymentMethod | None = None
+    description: OptText = None
+
+
+class InstallmentOut(BaseModel):
+    id: int
+    number: int
+    amount: Decimal
+    due_date: date
+    status: Literal["paid", "pending", "overdue"]
+    paid_at: datetime | None
+
+
+class PurchaseOut(BaseModel):
+    id: int
+    title: str
+    total: Decimal
+    purchase_date: date
+    first_due_date: date
+    installments_count: int
+    responsible: str
+    payment_method: PaymentMethod
+    description: str | None
+    paid_count: int
+    overdue_count: int
+    paid_total: Decimal
+    remaining_total: Decimal
+    installments: list[InstallmentOut]
+    created_at: datetime
+
+
+class PurchaseSummary(BaseModel):
+    purchases_count: int
+    active_count: int
+    purchases_total: Decimal
+    committed_total: Decimal
+    pending_count: int
+    overdue_count: int
+    overdue_total: Decimal
+    paid_count: int
+    paid_total: Decimal
+    next_due_date: date | None
+    next_due_total: Decimal
 
 
 # ---------- Appointments ----------
@@ -287,6 +367,7 @@ class AgendaItem(BaseModel):
     overdue: bool = False
     done: bool = False
     amount: Decimal | None = None
+    purchase_id: int | None = None
 
 
 class SphereState(BaseModel):
@@ -321,6 +402,7 @@ class NotificationOut(BaseModel):
     title: str
     message: str
     when: datetime | None = None
+    purchase_id: int | None = None
 
 
 class DismissIn(BaseModel):

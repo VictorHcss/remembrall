@@ -1,7 +1,7 @@
 from datetime import date, timedelta
 from decimal import Decimal
 
-from fastapi import APIRouter, Depends, Query, Response, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
 from pydantic import AwareDatetime, BaseModel
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
@@ -21,6 +21,12 @@ router = APIRouter(prefix="/payments", tags=["payments"])
 DUP_MSG = "Já existe um pagamento igual (mesmo destinatário, valor e vencimento)"
 
 
+def _refuse_installment(p: Payment) -> None:
+    """Parcelas mudam pela compra, senão a soma delas deixaria de bater com o valor total."""
+    if p.purchase_id is not None:
+        raise HTTPException(status.HTTP_409_CONFLICT, "Esta é uma parcela. Edite ou exclua pela compra parcelada.")
+
+
 def to_out(p: Payment, today: date) -> PaymentOut:
     out = PaymentOut.model_validate(p)
     out.overdue = svc.payment_overdue(p, today)
@@ -35,6 +41,7 @@ def list_payments(
     start: date | None = None,
     end: date | None = None,
     order: str = Query("asc", pattern="^(asc|desc)$"),
+    far_installments: bool = Query(True, description="Inclui parcelas em aberto que vencem em mais de 30 dias"),
     user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
@@ -49,6 +56,14 @@ def list_payments(
         stmt = stmt.where(Payment.status == PaymentStatus.pending, Payment.due_date < today)
     elif status_:
         stmt = stmt.where(Payment.status == PaymentStatus(status_))
+    if not far_installments:
+        stmt = stmt.where(
+            or_(
+                Payment.purchase_id.is_(None),
+                Payment.status == PaymentStatus.paid,
+                Payment.due_date <= today + timedelta(days=30),
+            )
+        )
     if start:
         stmt = stmt.where(Payment.due_date >= start)
     if end:
@@ -106,6 +121,7 @@ def update_payment(
     item_id: int, body: PaymentUpdate, user: User = Depends(get_current_user), db: Session = Depends(get_db)
 ):
     p = get_owned(db, Payment, item_id, user)
+    _refuse_installment(p)
     data = body.model_dump(exclude_unset=True)
     for k in ("payee", "amount", "due_date", "recurrence"):
         if k in data and data[k] is None:
@@ -163,6 +179,7 @@ def delete_payment(
     db: Session = Depends(get_db),
 ):
     p = get_owned(db, Payment, item_id, user)
+    _refuse_installment(p)
     svc.log(db, user, "payment", p.id, "deleted", f"Pagamento excluído: {p.payee} — {brl(p.amount)}")
     svc.delete_item(db, user, p, scope)  # type: ignore[arg-type]
     db.commit()

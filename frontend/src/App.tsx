@@ -9,6 +9,7 @@ import Login from './pages/Login'
 import Overview from './pages/Overview'
 import Reminders from './pages/Reminders'
 import Payments from './pages/Payments'
+import Purchases from './pages/Purchases'
 import Tasks from './pages/Tasks'
 import Appointments from './pages/Appointments'
 import Assistant from './pages/Assistant'
@@ -38,6 +39,7 @@ function Gate() {
           <Route index element={<Overview />} />
           <Route path="lembretes" element={<Reminders />} />
           <Route path="pagamentos" element={<Payments />} />
+          <Route path="parceladas" element={<Purchases />} />
           <Route path="tarefas" element={<Tasks />} />
           <Route path="compromissos" element={<Appointments />} />
           <Route path="assistente" element={<Assistant />} />

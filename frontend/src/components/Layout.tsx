@@ -5,6 +5,7 @@ import {
   CalendarClock,
   CheckCircle2,
   CheckSquare,
+  CreditCard,
   History,
   LayoutDashboard,
   LogOut,
@@ -23,7 +24,7 @@ import AgendaRow from './AgendaRow'
 import { TYPE_ICON, useEditor } from './EntityEditor'
 import { IconButton, useDebounced } from './ui'
 import { get, qs } from '../lib/api'
-import { TYPE_LABEL, TYPE_ROUTE } from '../lib/format'
+import { itemRoute, TYPE_LABEL } from '../lib/format'
 import { useApp, useToast } from '../lib/store'
 import type { AgendaItem, EntityType } from '../lib/types'
 
@@ -31,6 +32,7 @@ const NAV = [
   { to: '/', label: 'Visão geral', icon: LayoutDashboard },
   { to: '/lembretes', label: 'Meus lembretes', icon: Bell },
   { to: '/pagamentos', label: 'Pagamentos', icon: Wallet },
+  { to: '/parceladas', label: 'Compras parceladas', icon: CreditCard },
   { to: '/tarefas', label: 'Tarefas', icon: CheckSquare },
   { to: '/compromissos', label: 'Compromissos', icon: CalendarClock },
   { to: '/assistente', label: 'Assistente', icon: Sparkles },
@@ -189,7 +191,7 @@ function NotificationBell() {
                       className="min-w-0 flex-1 text-left"
                       onClick={() => {
                         setOpen(false)
-                        navigate(`${TYPE_ROUTE[n.type]}?focus=${n.id}`)
+                        navigate(itemRoute(n))
                       }}
                     >
                       <p className="truncate text-sm text-cream-50">{n.title}</p>
@@ -250,6 +252,17 @@ function QuickAdd() {
               </button>
             )
           })}
+          <button
+            role="menuitem"
+            onClick={() => {
+              setOpen(false)
+              navigate('/parceladas?nova=1')
+            }}
+            className="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-sm text-cream-100 hover:bg-white/[0.06]"
+          >
+            <CreditCard className="size-4 text-gold-300" />
+            Compra parcelada
+          </button>
           <div className="my-1 border-t border-white/10" />
           <button
             role="menuitem"

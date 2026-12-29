@@ -1,10 +1,11 @@
 import { useState } from 'react'
+import { Link, useNavigate } from 'react-router-dom'
 import { Plus, Wallet } from 'lucide-react'
 import { ItemCard, useDelete } from '../components/ItemCard'
 import { useEditor } from '../components/EntityEditor'
 import { Badge, Button, ConfirmDialog, EmptyState, ErrorBox, Field, PageHeader, SearchInput, Select, Spinner, Tabs, useDebounced } from '../components/ui'
 import { get, post, qs } from '../lib/api'
-import { METHOD_LABEL, dueText, fmtDateTime, fmtDay, money, options } from '../lib/format'
+import { METHOD_LABEL, dueText, fmtDateTime, fmtDay, itemRoute, money, options } from '../lib/format'
 import { useApp, useResource, useToast } from '../lib/store'
 import type { Payment, PaymentMethod, PaymentSummary } from '../lib/types'
 
@@ -21,6 +22,7 @@ function SummaryCard({ label, value, tone }: { label: string; value: string; ton
 
 export default function Payments() {
   const edit = useEditor()
+  const navigate = useNavigate()
   const { invalidate } = useApp()
   const toast = useToast()
   const del = useDelete()
@@ -35,7 +37,7 @@ export default function Payments() {
   const { data, error, loading, reload } = useResource(
     () =>
       get<Payment[]>(
-        `/payments${qs({ q: dq, method, status: tab === 'all' ? null : tab, order: tab === 'paid' || tab === 'all' ? 'desc' : 'asc' })}`,
+        `/payments${qs({ far_installments: 'false', q: dq, method, status: tab === 'all' ? null : tab, order: tab === 'paid' || tab === 'all' ? 'desc' : 'asc' })}`,
       ),
     [dq, method, tab],
   )
@@ -145,11 +147,27 @@ export default function Payments() {
                 }
               }}
               toggleLabel={p.status === 'paid' ? 'Desfazer pagamento' : 'Marcar como pago'}
-              onEdit={() => edit({ type: 'payment', id: p.id, initial: { ...p } })}
-              onDelete={() => del.ask({ type: 'payment', id: p.id, title: p.payee, recurring: p.recurrence !== 'none' })}
+              onEdit={() =>
+                p.purchase_id ? navigate(itemRoute({ type: 'payment', id: p.id, purchase_id: p.purchase_id })) : edit({ type: 'payment', id: p.id, initial: { ...p } })
+              }
+              onDelete={
+                p.purchase_id
+                  ? undefined
+                  : () => del.ask({ type: 'payment', id: p.id, title: p.payee, recurring: p.recurrence !== 'none' })
+              }
             />
           ))}
         </div>
+      )}
+
+      {tab !== 'paid' && tab !== 'overdue' && (
+        <p className="mt-4 text-xs text-mist-500">
+          Parcelas que vencem em mais de 30 dias ficam em{' '}
+          <Link to="/parceladas" className="text-gold-300 hover:text-gold-400">
+            Compras parceladas
+          </Link>
+          .
+        </p>
       )}
 
       <ConfirmDialog

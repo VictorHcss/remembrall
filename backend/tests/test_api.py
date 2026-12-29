@@ -333,7 +333,7 @@ def test_assistant_returns_drafts_without_saving(client, auth):
 
 
 def test_assistant_flags_duplicates(client, auth):
-    msg = "Preciso pagar R$ 250 para minha mãe no dia 10"
+    msg = "Preciso pagar R$ 250 para minha mãe amanhã"  # sem dia fixo: o resultado não pode depender da data de hoje
     draft = client.post("/api/assistant/interpret", json={"message": msg}, headers=auth).json()["drafts"][0]
     assert draft["ambiguities"] == [] and draft["duplicate_of"] is None
     created = client.post("/api/payments", json=draft["data"], headers=auth)

@@ -35,7 +35,7 @@ function str(v: unknown, fallback = ''): string {
   return v === null || v === undefined ? fallback : String(v)
 }
 
-function Shell({
+export function Shell({
   children,
   more,
   onSubmit,
@@ -91,7 +91,7 @@ function Shell({
   )
 }
 
-function useSubmit(onSubmit: FormProps['onSubmit']) {
+export function useSubmit(onSubmit: FormProps['onSubmit']) {
   const [error, setError] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
   const run = async (validate: () => string | null, values: () => FormValues) => {
@@ -113,7 +113,7 @@ function useSubmit(onSubmit: FormProps['onSubmit']) {
   return { error, saving, run }
 }
 
-const nullIfEmpty = (s: string) => (s.trim() ? s.trim() : null)
+export const nullIfEmpty = (s: string) => (s.trim() ? s.trim() : null)
 
 /** Aceita "1.500,00", "1500,5" ou "1500.50". */
 export function normalizeAmount(raw: string): string | null {

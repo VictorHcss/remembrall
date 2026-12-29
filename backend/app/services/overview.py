@@ -7,7 +7,7 @@ from datetime import date, datetime, timedelta
 from decimal import Decimal
 
 from sqlalchemy import select
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, selectinload
 
 from ..models import (
     Appointment,
@@ -16,6 +16,7 @@ from ..models import (
     Payment,
     PaymentStatus,
     Priority,
+    Purchase,
     Reminder,
     Task,
     User,
@@ -28,6 +29,7 @@ from ..schemas import (
     SphereState,
 )
 from . import items as svc
+from . import purchases
 from .timeutils import local_range, now_utc, today_for, user_tz
 
 PRIORITY_RANK = {Priority.high: 0, Priority.medium: 1, Priority.low: 2, None: 3}
@@ -59,6 +61,7 @@ def payment_item(p: Payment, today: date) -> AgendaItem:
     return AgendaItem(
         type="payment", id=p.id, title=p.payee, subtitle=p.description, date=p.due_date, all_day=True,
         overdue=svc.payment_overdue(p, today), done=p.status == PaymentStatus.paid, amount=p.amount,
+        purchase_id=p.purchase_id,
     )
 
 
@@ -95,7 +98,9 @@ class Snapshot:
         ).all()
         self.tasks = db.scalars(select(Task).where(Task.user_id == uid, Task.status == ItemStatus.pending)).all()
         self.payments = db.scalars(
-            select(Payment).where(Payment.user_id == uid, Payment.status == PaymentStatus.pending)
+            select(Payment)
+            .where(Payment.user_id == uid, Payment.status == PaymentStatus.pending)
+            .options(selectinload(Payment.purchase))
         ).all()
         self.appointments = db.scalars(
             select(Appointment)
@@ -257,7 +262,8 @@ def notifications(db: Session, user: User) -> list[NotificationOut]:
             level = "overdue" if delta < 0 else "upcoming"
             out.append(NotificationOut(
                 key=f"payment:{p.id}:{level}:{p.due_date.isoformat()}", level=level, type="payment", id=p.id,
-                title=f"Pagamento: {p.payee}", message=f"{_days_msg(delta)} · {svc.brl(p.amount)}",
+                title=f"Pagamento: {p.payee}", message=f"{_days_msg(delta)} · {svc.brl(p.amount)}" + (f" · {p.purchase.responsible}" if p.purchase else ""),
+                purchase_id=p.purchase_id,
             ))
     for t in s.tasks:
         if t.due_at and t.due_at <= now + timedelta(hours=st.task_lead_hours):
@@ -322,8 +328,12 @@ def search(db: Session, user: User, q: str, limit: int = 30) -> list[AgendaItem]
     items += [task_item(t, now) for t in db.scalars(
         select(Task).where(Task.user_id == uid, Task.title.ilike(pattern)).limit(limit))]
     items += [payment_item(p, today) for p in db.scalars(
-        select(Payment).where(Payment.user_id == uid, Payment.payee.ilike(pattern))
+        select(Payment).where(Payment.user_id == uid, Payment.purchase_id.is_(None), Payment.payee.ilike(pattern))
         .order_by(Payment.due_date.desc()).limit(limit))]
+    # Uma linha por compra (a próxima parcela), em vez de repetir todas as parcelas.
+    items += [payment_item(purchases.next_open(c) or c.installments[-1], today) for c in db.scalars(
+        select(Purchase).where(Purchase.user_id == uid, Purchase.title.ilike(pattern))
+        .options(selectinload(Purchase.installments)).limit(limit))]
     items += [appointment_item(a, now) for a in db.scalars(
         select(Appointment).where(Appointment.user_id == uid, Appointment.title.ilike(pattern)).limit(limit))]
     items.sort(key=lambda i: (i.done, _sort_key(i, user)[1]))

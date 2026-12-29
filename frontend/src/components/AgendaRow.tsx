@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import { TYPE_ICON } from './EntityEditor'
 import { Badge, IconButton } from './ui'
 import { completeEntity } from '../lib/entities'
-import { CATEGORY_LABEL, dueWithDate, fmtDateTime, fmtDay, money, TYPE_LABEL, TYPE_ROUTE } from '../lib/format'
+import { CATEGORY_LABEL, dueWithDate, fmtDateTime, fmtDay, itemRoute, money, TYPE_LABEL } from '../lib/format'
 import { useApp, useToast } from '../lib/store'
 import type { AgendaItem, Category } from '../lib/types'
 
@@ -54,7 +54,7 @@ export default function AgendaRow({ item, showType = true, recurring }: { item: 
       <TypeIcon type={item.type} />
       <button
         className="min-w-0 flex-1 text-left"
-        onClick={() => navigate(`${TYPE_ROUTE[item.type]}?focus=${item.id}`)}
+        onClick={() => navigate(itemRoute(item))}
         title={`Abrir ${TYPE_LABEL[item.type].toLowerCase()}`}
       >
         <p className={`truncate text-sm font-medium ${item.done ? 'text-mist-500 line-through' : 'text-cream-50'}`}>

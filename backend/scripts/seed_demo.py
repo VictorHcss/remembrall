@@ -36,6 +36,8 @@ def main() -> None:
         ("/payments", {"payee": "Mãe", "amount": "250.00", "due_date": (today + timedelta(days=6)).isoformat(), "payment_method": "pix"}),
         ("/payments", {"payee": "Cartão de crédito", "amount": "1432.18", "due_date": (today - timedelta(days=1)).isoformat()}),
         ("/payments", {"payee": "Aluguel", "amount": "1800.00", "due_date": date(today.year, today.month, 5).isoformat() if today.day < 5 else (today.replace(day=1) + timedelta(days=35)).replace(day=5).isoformat(), "recurrence": "monthly"}),
+        ("/purchases", {"title": "Notebook", "total": "4199.90", "installments_count": 10, "paid_installments": 3, "responsible": "Neville", "payment_method": "credit_card", "purchase_date": (today - timedelta(days=100)).isoformat(), "first_due_date": (today - timedelta(days=85)).isoformat()}),
+        ("/purchases", {"title": "Geladeira", "total": "2500.00", "installments_count": 6, "responsible": "Vó Augusta", "payment_method": "boleto", "purchase_date": (today - timedelta(days=5)).isoformat(), "first_due_date": (today + timedelta(days=12)).isoformat()}),
         ("/tasks", {"title": "Comprar ração", "category": "shopping", "due_at": at(1, 18), "priority": "medium"}),
         ("/tasks", {"title": "Entregar documento no cartório", "category": "personal", "due_at": at(3, 17), "priority": "high"}),
         ("/tasks", {"title": "Estudar Herbologia — capítulo 4", "category": "studies", "priority": "low"}),

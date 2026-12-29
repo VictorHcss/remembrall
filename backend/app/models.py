@@ -160,6 +160,27 @@ class Task(TimestampMixin, Base):
     series_id: Mapped[str] = mapped_column(String(36), default=new_series_id, index=True)
 
 
+class Purchase(TimestampMixin, Base):
+    """Compra parcelada. Cada parcela é um Payment, então aparece no sino, no push e no calendário."""
+
+    __tablename__ = "purchases"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    title: Mapped[str] = mapped_column(String(180))
+    total: Mapped[Decimal] = mapped_column(Numeric(12, 2))
+    purchase_date: Mapped[date] = mapped_column(Date)
+    first_due_date: Mapped[date] = mapped_column(Date)
+    installments_count: Mapped[int] = mapped_column(Integer)
+    responsible: Mapped[str] = mapped_column(String(120))
+    payment_method: Mapped[PaymentMethod] = mapped_column(enum_col(PaymentMethod))
+    description: Mapped[str | None] = mapped_column(Text)
+
+    installments: Mapped[list["Payment"]] = relationship(
+        back_populates="purchase", cascade="all, delete-orphan", order_by="Payment.installment_number"
+    )
+
+
 class Payment(TimestampMixin, Base):
     __tablename__ = "payments"
     __table_args__ = (UniqueConstraint("user_id", "series_id", "due_date", name="uq_payment_occurrence"),)
@@ -176,6 +197,13 @@ class Payment(TimestampMixin, Base):
     status: Mapped[PaymentStatus] = mapped_column(enum_col(PaymentStatus), default=PaymentStatus.pending)
     paid_at: Mapped[datetime | None] = mapped_column(UTCDateTime)
     series_id: Mapped[str] = mapped_column(String(36), default=new_series_id, index=True)
+    # Preenchidos só quando o pagamento é uma parcela de compra.
+    purchase_id: Mapped[int | None] = mapped_column(
+        ForeignKey("purchases.id", ondelete="CASCADE", name="fk_payments_purchase_id"), index=True
+    )
+    installment_number: Mapped[int | None] = mapped_column(Integer)
+
+    purchase: Mapped[Purchase | None] = relationship(back_populates="installments")
 
 
 class Appointment(TimestampMixin, Base):

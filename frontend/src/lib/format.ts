@@ -54,6 +54,10 @@ export const TYPE_ROUTE: Record<EntityType, string> = {
   appointment: '/compromissos',
 }
 
+/** Página do item. Parcelas abrem a compra a que pertencem. */
+export const itemRoute = (i: { type: EntityType; id: number; purchase_id?: number | null }) =>
+  i.purchase_id ? `/parceladas?focus=${i.purchase_id}` : `${TYPE_ROUTE[i.type]}?focus=${i.id}`
+
 export function options<T extends string>(labels: Record<T, string>) {
   return (Object.keys(labels) as T[]).map((value) => ({ value, label: labels[value] }))
 }
@@ -127,6 +131,10 @@ export function dueWithDate(day: string) {
   if (diff > 1) return `vence ${date} (em ${diff} dias)`
   return `venceu ${date} (há ${-diff} ${diff === -1 ? 'dia' : 'dias'})`
 }
+
+const fullDayFmt = new Intl.DateTimeFormat('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric' })
+/** Data completa, com ano: parcelas passam de um ano para o outro. */
+export const fmtDayFull = (day: string) => fullDayFmt.format(parseDay(day))
 
 /** ISO (UTC) → valor para <input type="datetime-local"> no fuso do navegador. */
 export function toLocalInput(iso: string | null | undefined) {

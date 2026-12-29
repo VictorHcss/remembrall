@@ -36,7 +36,8 @@ class SendResult:
 
 
 def payload_for(n: NotificationOut) -> dict:
-    return {"title": n.title, "body": n.message, "url": ROUTES[n.type], "tag": n.key}
+    url = f"/parceladas?focus={n.purchase_id}" if n.purchase_id else ROUTES[n.type]
+    return {"title": n.title, "body": n.message, "url": url, "tag": n.key}
 
 
 def _send_one(sub: PushSubscription, payload: dict) -> str:

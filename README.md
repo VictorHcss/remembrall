@@ -18,6 +18,7 @@ calculado a partir dos dados cadastrados, não é decoração.
 | **Visão geral** | Esfera ao centro, com tarefas, pagamentos, compromissos, lembretes importantes e atrasados ao redor. Inclui a seção “Não se esqueça!” e um calendário mensal. |
 | **Lembretes** | Título, descrição, categoria, data/hora, prioridade, recorrência e status. |
 | **Pagamentos** | Conta/pessoa, valor, vencimento, forma de pagamento, recorrência e status (pendente, pago ou atrasado). Também mostra resumo, histórico e próximos vencimentos. |
+| **Compras parceladas** | Descrição, valor total, parcelas, responsável e forma de pagamento. Calcula valores e vencimentos, mostra quanto falta pagar e organiza por responsável ou forma de pagamento. |
 | **Tarefas** | Prazos opcionais, prioridade, categoria, recorrência e conclusão. |
 | **Compromissos** | Consultas, reuniões, eventos e viagens, com local, início/término e calendário. |
 | **Assistente** | Entende frases como *“Tenho que comprar ração amanhã e pagar a internet dia 15”*, separa os itens e sugere o cadastro de cada um. **Nada é salvo sem confirmação.** Itens ambíguos ou que parecem duplicados exigem revisão. |
@@ -31,6 +32,7 @@ calculado a partir dos dados cadastrados, não é decoração.
 - **Nenhum pagamento é marcado como pago automaticamente.** Pagar sempre passa por uma confirmação explícita.
 - **Recorrência mensal preserva o dia original.** Uma conta do dia 31 vence em 28/29 de fevereiro e volta ao dia 31 em março.
 - **Pagamentos recorrentes continuam em dia.** Quando um vencimento passa, a próxima ocorrência é criada como *pendente*. A ocorrência vencida continua *atrasada* até você pagá-la.
+- **Parcelas são pagamentos.** Por isso aparecem no calendário, no sino e nas notificações. A soma é sempre igual ao total: os centavos que sobram vão para a primeira parcela em aberto. Editar a compra não altera parcelas já pagas.
 - **Tarefas e lembretes recorrentes** geram a próxima ocorrência quando são concluídos.
 - **Excluir um item recorrente** oferece duas opções: “só esta” (a série continua) ou “esta e as próximas” (a recorrência é encerrada).
 - **Anti-duplicidade.** Itens com o mesmo título (ignorando maiúsculas, acentos e espaços) e a mesma data/hora são recusados com `409`. Pagamentos usam conta, valor e vencimento. O banco também tem restrições únicas por ocorrência de série.

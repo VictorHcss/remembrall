@@ -63,6 +63,8 @@ export interface Payment {
   status: PaymentStatus
   paid_at: string | null
   series_id: string
+  purchase_id: number | null
+  installment_number: number | null
   overdue: boolean
   created_at: string
 }
@@ -91,6 +93,7 @@ export interface AgendaItem {
   overdue: boolean
   done: boolean
   amount: string | null
+  purchase_id: number | null
 }
 
 export interface Dashboard {
@@ -118,6 +121,47 @@ export interface PaymentSummary {
   due_next_30_days_total: string
 }
 
+export interface Installment {
+  id: number
+  number: number
+  amount: string
+  due_date: string
+  status: 'paid' | 'pending' | 'overdue'
+  paid_at: string | null
+}
+
+export interface Purchase {
+  id: number
+  title: string
+  total: string
+  purchase_date: string
+  first_due_date: string
+  installments_count: number
+  responsible: string
+  payment_method: PaymentMethod
+  description: string | null
+  paid_count: number
+  overdue_count: number
+  paid_total: string
+  remaining_total: string
+  installments: Installment[]
+  created_at: string
+}
+
+export interface PurchaseSummary {
+  purchases_count: number
+  active_count: number
+  purchases_total: string
+  committed_total: string
+  pending_count: number
+  overdue_count: number
+  overdue_total: string
+  paid_count: number
+  paid_total: string
+  next_due_date: string | null
+  next_due_total: string
+}
+
 export interface NotificationItem {
   key: string
   level: 'upcoming' | 'overdue'
@@ -126,6 +170,7 @@ export interface NotificationItem {
   title: string
   message: string
   when: string | null
+  purchase_id: number | null
 }
 
 export interface Activity {
