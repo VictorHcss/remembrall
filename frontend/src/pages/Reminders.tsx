@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { Bell, Plus } from 'lucide-react'
 import { ItemCard, useDelete } from '../components/ItemCard'
 import { useEditor } from '../components/EntityEditor'
-import { Badge, Button, EmptyState, ErrorBox, PageHeader, SearchInput, Select, Spinner, Tabs, useDebounced } from '../components/ui'
+import { Badge, Button, EmptyState, PageHeader, ResourceList, SearchInput, Select, Tabs, useDebounced } from '../components/ui'
 import { get, patch, post, qs } from '../lib/api'
 import { CATEGORY_LABEL, PRIORITY_LABEL, fmtDateTime, options } from '../lib/format'
 import { useApp, useResource, useToast } from '../lib/store'
@@ -31,7 +31,7 @@ export default function Reminders() {
       if (r.status === 'done') await patch(`/reminders/${r.id}`, { status: 'pending' })
       else await post(`/reminders/${r.id}/complete`)
       toast.success(r.status === 'done' ? 'Lembrete reaberto.' : r.recurrence !== 'none' ? 'Feito! Próxima ocorrência agendada.' : 'Feito!')
-      invalidate()
+      invalidate(`reminder-${r.id}`)
     } catch (e) {
       toast.error(e)
     }
@@ -64,44 +64,41 @@ export default function Reminders() {
         <Select className="w-36" value={priority} onChange={setPriority} options={options(PRIORITY_LABEL)} placeholder="Prioridade" aria-label="Prioridade" />
       </div>
 
-      {error ? (
-        <ErrorBox message={error} onRetry={reload} />
-      ) : loading && !data ? (
-        <Spinner />
-      ) : !data?.length ? (
-        <div className="glass">
+      <ResourceList
+        data={data}
+        error={error}
+        loading={loading}
+        onRetry={reload}
+        empty={
           <EmptyState
             icon={<Bell className="size-6" />}
             title={tab === 'overdue' ? 'Nenhum lembrete atrasado' : 'Nenhum lembrete aqui'}
             text={tab === 'pending' ? 'Cadastre algo que você não pode esquecer.' : undefined}
           />
-        </div>
-      ) : (
-        <div className="space-y-2.5">
-          {data.map((r) => (
-            <ItemCard
-              key={r.id}
-              type="reminder"
-              id={r.id}
-              title={r.title}
-              done={r.status === 'done'}
-              overdue={r.overdue}
-              recurrence={r.recurrence}
-              description={r.description}
-              meta={
-                <>
-                  <span>{fmtDateTime(r.remind_at)}</span>
-                  <span>{CATEGORY_LABEL[r.category]}</span>
-                </>
-              }
-              badges={r.priority === 'high' && r.status !== 'done' ? <Badge tone="gold">Importante</Badge> : undefined}
-              onToggle={() => toggle(r)}
-              onEdit={() => edit({ type: 'reminder', id: r.id, initial: { ...r } })}
-              onDelete={() => del.ask({ type: 'reminder', id: r.id, title: r.title, recurring: r.recurrence !== 'none' })}
-            />
-          ))}
-        </div>
-      )}
+        }
+      >
+        {(r) => (
+          <ItemCard
+            type="reminder"
+            id={r.id}
+            title={r.title}
+            done={r.status === 'done'}
+            overdue={r.overdue}
+            recurrence={r.recurrence}
+            description={r.description}
+            meta={
+              <>
+                <span>{fmtDateTime(r.remind_at)}</span>
+                <span>{CATEGORY_LABEL[r.category]}</span>
+              </>
+            }
+            badges={r.priority === 'high' && r.status !== 'done' ? <Badge tone="gold">Importante</Badge> : undefined}
+            onToggle={() => toggle(r)}
+            onEdit={() => edit({ type: 'reminder', id: r.id, initial: { ...r } })}
+            onDelete={() => del.ask({ type: 'reminder', id: r.id, title: r.title, recurring: r.recurrence !== 'none' })}
+          />
+        )}
+      </ResourceList>
       {del.dialog}
     </div>
   )

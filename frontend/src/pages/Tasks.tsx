@@ -3,7 +3,7 @@ import { useSearchParams } from 'react-router-dom'
 import { CheckSquare, Plus } from 'lucide-react'
 import { ItemCard, useDelete } from '../components/ItemCard'
 import { useEditor } from '../components/EntityEditor'
-import { Badge, Button, EmptyState, ErrorBox, PageHeader, SearchInput, Select, Spinner, Tabs, useDebounced } from '../components/ui'
+import { Badge, Button, EmptyState, PageHeader, ResourceList, SearchInput, Select, Tabs, useDebounced } from '../components/ui'
 import { get, patch, post, qs } from '../lib/api'
 import { CATEGORY_LABEL, PRIORITY_LABEL, fmtDateTime, options } from '../lib/format'
 import { useApp, useResource, useToast } from '../lib/store'
@@ -34,7 +34,7 @@ export default function Tasks() {
       if (t.status === 'done') await patch(`/tasks/${t.id}`, { status: 'pending' })
       else await post(`/tasks/${t.id}/complete`)
       toast.success(t.status === 'done' ? 'Tarefa reaberta.' : 'Tarefa concluída!')
-      invalidate()
+      invalidate(`task-${t.id}`)
     } catch (e) {
       toast.error(e)
     }
@@ -67,48 +67,45 @@ export default function Tasks() {
         <Select className="w-36" value={priority} onChange={setPriority} options={options(PRIORITY_LABEL)} placeholder="Prioridade" aria-label="Prioridade" />
       </div>
 
-      {error ? (
-        <ErrorBox message={error} onRetry={reload} />
-      ) : loading && !data ? (
-        <Spinner />
-      ) : !data?.length ? (
-        <div className="glass">
+      <ResourceList
+        data={data}
+        error={error}
+        loading={loading}
+        onRetry={reload}
+        empty={
           <EmptyState
             icon={<CheckSquare className="size-6" />}
             title={tab === 'overdue' ? 'Nenhuma tarefa atrasada' : tab === 'done' ? 'Nenhuma tarefa concluída ainda' : 'Nada a fazer por aqui'}
             text={tab === 'pending' ? 'Que tal anotar a próxima coisa que precisa resolver?' : undefined}
           />
-        </div>
-      ) : (
-        <div className="space-y-2.5">
-          {data.map((t) => (
-            <ItemCard
-              key={t.id}
-              type="task"
-              id={t.id}
-              title={t.title}
-              done={t.status === 'done'}
-              overdue={t.overdue}
-              recurrence={t.recurrence}
-              description={t.description}
-              meta={
-                <>
-                  <span>{t.due_at ? `Prazo: ${fmtDateTime(t.due_at)}` : 'Sem prazo'}</span>
-                  <span>{CATEGORY_LABEL[t.category]}</span>
-                </>
-              }
-              badges={
-                t.status !== 'done' && t.priority !== 'medium' ? (
-                  <Badge tone={PRIORITY_TONE[t.priority]}>Prioridade {PRIORITY_LABEL[t.priority].toLowerCase()}</Badge>
-                ) : undefined
-              }
-              onToggle={() => toggle(t)}
-              onEdit={() => edit({ type: 'task', id: t.id, initial: { ...t } })}
-              onDelete={() => del.ask({ type: 'task', id: t.id, title: t.title, recurring: t.recurrence !== 'none' })}
-            />
-          ))}
-        </div>
-      )}
+        }
+      >
+        {(t) => (
+          <ItemCard
+            type="task"
+            id={t.id}
+            title={t.title}
+            done={t.status === 'done'}
+            overdue={t.overdue}
+            recurrence={t.recurrence}
+            description={t.description}
+            meta={
+              <>
+                <span>{t.due_at ? `Prazo: ${fmtDateTime(t.due_at)}` : 'Sem prazo'}</span>
+                <span>{CATEGORY_LABEL[t.category]}</span>
+              </>
+            }
+            badges={
+              t.status !== 'done' && t.priority !== 'medium' ? (
+                <Badge tone={PRIORITY_TONE[t.priority]}>Prioridade {PRIORITY_LABEL[t.priority].toLowerCase()}</Badge>
+              ) : undefined
+            }
+            onToggle={() => toggle(t)}
+            onEdit={() => edit({ type: 'task', id: t.id, initial: { ...t } })}
+            onDelete={() => del.ask({ type: 'task', id: t.id, title: t.title, recurring: t.recurrence !== 'none' })}
+          />
+        )}
+      </ResourceList>
       {del.dialog}
     </div>
   )

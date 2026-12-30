@@ -3,22 +3,26 @@ import { Link, useNavigate } from 'react-router-dom'
 import { Plus, Wallet } from 'lucide-react'
 import { ItemCard, useDelete } from '../components/ItemCard'
 import { useEditor } from '../components/EntityEditor'
-import { Badge, Button, ConfirmDialog, EmptyState, ErrorBox, Field, PageHeader, SearchInput, Select, Spinner, Tabs, useDebounced } from '../components/ui'
+import {
+  Badge,
+  Button,
+  ConfirmDialog,
+  EmptyState,
+  Field,
+  PageHeader,
+  ResourceList,
+  SearchInput,
+  Select,
+  SummaryCard,
+  Tabs,
+  useDebounced,
+} from '../components/ui'
 import { get, post, qs } from '../lib/api'
 import { METHOD_LABEL, dueText, fmtDateTime, fmtDay, itemRoute, money, options } from '../lib/format'
 import { useApp, useResource, useToast } from '../lib/store'
 import type { Payment, PaymentMethod, PaymentSummary } from '../lib/types'
 
 type StatusTab = 'pending' | 'overdue' | 'paid' | 'all'
-
-function SummaryCard({ label, value, tone }: { label: string; value: string; tone?: 'red' }) {
-  return (
-    <div className={`glass p-4 ${tone === 'red' ? 'border-ruby-500/35 bg-ruby-600/[0.08]' : ''}`}>
-      <p className="text-xs tracking-wide text-mist-400 uppercase">{label}</p>
-      <p className={`mt-1 font-display text-3xl font-semibold ${tone === 'red' ? 'text-rose-200' : 'text-cream-50'}`}>{value}</p>
-    </div>
-  )
-}
 
 export default function Payments() {
   const edit = useEditor()
@@ -46,10 +50,8 @@ export default function Payments() {
     if (!paying) return
     try {
       await post(`/payments/${paying.id}/pay`, { payment_method: payMethod || null })
-      toast.success(
-        paying.recurrence !== 'none' ? 'Pagamento registrado. O próximo vencimento já está agendado.' : 'Pagamento registrado.',
-      )
-      invalidate()
+      toast.success(paying.recurrence !== 'none' ? 'Pagamento registrado. O próximo vencimento já está agendado.' : 'Pagamento registrado.')
+      invalidate(`payment-${paying.id}`)
     } catch (e) {
       toast.error(e)
     } finally {
@@ -61,7 +63,7 @@ export default function Payments() {
     try {
       await post(`/payments/${p.id}/unpay`)
       toast.info('Pagamento voltou para pendente.')
-      invalidate()
+      invalidate(`payment-${p.id}`)
     } catch (e) {
       toast.error(e)
     }
@@ -83,7 +85,7 @@ export default function Payments() {
       {s && (
         <div className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
           <SummaryCard label="Próximos 30 dias" value={money(s.due_next_30_days_total)} />
-          <SummaryCard label={`Atrasado (${s.overdue_count})`} value={money(s.overdue_total)} tone={s.overdue_count ? 'red' : undefined} />
+          <SummaryCard label={`Atrasado (${s.overdue_count})`} value={money(s.overdue_total)} alert={s.overdue_count > 0} />
           <SummaryCard label="Total pendente" value={money(s.pending_total)} />
           <SummaryCard label="Pago este mês" value={money(s.paid_this_month_total)} />
         </div>
@@ -101,64 +103,66 @@ export default function Payments() {
           ]}
         />
         <SearchInput value={q} onChange={setQ} placeholder="Buscar por conta ou pessoa" />
-        <Select className="w-48" value={method} onChange={setMethod} options={options(METHOD_LABEL)} placeholder="Forma de pagamento" aria-label="Forma de pagamento" />
+        <Select
+          className="w-56"
+          value={method}
+          onChange={setMethod}
+          options={options(METHOD_LABEL)}
+          placeholder="Forma de pagamento"
+          aria-label="Forma de pagamento"
+        />
       </div>
 
-      {error ? (
-        <ErrorBox message={error} onRetry={reload} />
-      ) : loading && !data ? (
-        <Spinner />
-      ) : !data?.length ? (
-        <div className="glass">
+      <ResourceList
+        data={data}
+        error={error}
+        loading={loading}
+        onRetry={reload}
+        empty={
           <EmptyState
             icon={<Wallet className="size-6" />}
             title={tab === 'overdue' ? 'Nenhum pagamento atrasado' : tab === 'paid' ? 'Nenhum pagamento registrado' : 'Nenhuma conta a pagar'}
           />
-        </div>
-      ) : (
-        <div className="space-y-2.5">
-          {data.map((p) => (
-            <ItemCard
-              key={p.id}
-              type="payment"
-              id={p.id}
-              title={p.payee}
-              done={p.status === 'paid'}
-              overdue={p.overdue}
-              recurrence={p.recurrence}
-              description={p.description}
-              meta={
-                <>
-                  <span className="font-medium text-cream-100">{money(p.amount)}</span>
-                  <span>
-                    {p.status === 'paid'
-                      ? `Pago ${fmtDateTime(p.paid_at).toLowerCase()} · venc. ${fmtDay(p.due_date).toLowerCase()}`
-                      : `${fmtDay(p.due_date)} · ${dueText(p.due_date)}`}
-                  </span>
-                  {p.payment_method && <span>{METHOD_LABEL[p.payment_method]}</span>}
-                </>
+        }
+      >
+        {(p) => (
+          <ItemCard
+            type="payment"
+            id={p.id}
+            title={p.payee}
+            done={p.status === 'paid'}
+            overdue={p.overdue}
+            recurrence={p.recurrence}
+            description={p.description}
+            meta={
+              <>
+                <span className="font-medium text-cream-100">{money(p.amount)}</span>
+                <span>
+                  {p.status === 'paid'
+                    ? `Pago ${fmtDateTime(p.paid_at).toLowerCase()} · venc. ${fmtDay(p.due_date).toLowerCase()}`
+                    : `${fmtDay(p.due_date)} · ${dueText(p.due_date)}`}
+                </span>
+                {p.payment_method && <span>{METHOD_LABEL[p.payment_method]}</span>}
+              </>
+            }
+            badges={p.status === 'paid' ? <Badge tone="green">Pago</Badge> : !p.overdue ? <Badge tone="rose">Pendente</Badge> : undefined}
+            onToggle={() => {
+              if (p.status === 'paid') unpay(p)
+              else {
+                setPayMethod(p.payment_method ?? '')
+                setPaying(p)
               }
-              badges={p.status === 'paid' ? <Badge tone="green">Pago</Badge> : !p.overdue ? <Badge tone="rose">Pendente</Badge> : undefined}
-              onToggle={() => {
-                if (p.status === 'paid') unpay(p)
-                else {
-                  setPayMethod(p.payment_method ?? '')
-                  setPaying(p)
-                }
-              }}
-              toggleLabel={p.status === 'paid' ? 'Desfazer pagamento' : 'Marcar como pago'}
-              onEdit={() =>
-                p.purchase_id ? navigate(itemRoute({ type: 'payment', id: p.id, purchase_id: p.purchase_id })) : edit({ type: 'payment', id: p.id, initial: { ...p } })
-              }
-              onDelete={
-                p.purchase_id
-                  ? undefined
-                  : () => del.ask({ type: 'payment', id: p.id, title: p.payee, recurring: p.recurrence !== 'none' })
-              }
-            />
-          ))}
-        </div>
-      )}
+            }}
+            toggleLabel={p.status === 'paid' ? 'Desfazer pagamento' : 'Marcar como pago'}
+            onEdit={() =>
+              p.purchase_id
+                ? navigate(itemRoute({ type: 'payment', id: p.id, purchase_id: p.purchase_id }))
+                : edit({ type: 'payment', id: p.id, initial: { ...p } })
+            }
+            onDelete={p.purchase_id ? undefined : () => del.ask({ type: 'payment', id: p.id, title: p.payee, recurring: p.recurrence !== 'none' })}
+          />
+        )}
+      </ResourceList>
 
       {tab !== 'paid' && tab !== 'overdue' && (
         <p className="mt-4 text-xs text-mist-500">

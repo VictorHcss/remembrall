@@ -5,6 +5,7 @@ import { TypeIcon } from './AgendaRow'
 import { Badge, Button, ConfirmDialog, IconButton } from './ui'
 import { deleteEntity } from '../lib/entities'
 import { RECURRENCE_LABEL, TYPE_LABEL } from '../lib/format'
+import { scrollToElement } from '../lib/motion'
 import { useApp, useToast } from '../lib/store'
 import type { EntityType, Recurrence } from '../lib/types'
 
@@ -38,35 +39,37 @@ export function ItemCard({
   onDelete?: () => void
 }) {
   const [params] = useSearchParams()
+  const { changed } = useApp()
   const focused = params.get('focus') === String(id)
   useEffect(() => {
-    if (focused) document.getElementById(`item-${type}-${id}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+    if (focused) scrollToElement(document.getElementById(`item-${type}-${id}`), 'center')
   }, [focused, type, id])
 
   return (
     <div
       id={`item-${type}-${id}`}
-      className={`glass group flex items-start gap-4 p-4 transition ${
+      className={`glass group grid grid-cols-[auto_minmax(0,1fr)_auto] items-start gap-x-3 p-4 transition sm:gap-x-4 ${changed === `${type}-${id}` ? 'flash' : ''} ${
         overdue ? 'border-ruby-500/35 bg-ruby-600/[0.07]' : ''
       } ${focused ? 'ring-2 ring-gold-400/60' : ''} ${done ? 'opacity-60' : ''}`}
     >
-      <TypeIcon type={type} className="mt-0.5" />
-      <div className="min-w-0 flex-1">
-        <div className="flex flex-wrap items-center gap-2">
-          <p className={`font-medium ${done ? 'text-mist-400 line-through' : 'text-cream-50'}`}>{title}</p>
-          {overdue && <Badge tone="red">Atrasado</Badge>}
-          {recurrence && recurrence !== 'none' && (
-            <Badge>
-              <Repeat className="size-3" />
-              {RECURRENCE_LABEL[recurrence]}
-            </Badge>
-          )}
-          {badges}
-        </div>
-        <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-mist-400">{meta}</div>
-        {description && <p className="mt-2 text-sm whitespace-pre-line text-cream-200/80">{description}</p>}
+      <TypeIcon type={type} className="col-start-1 row-span-2 row-start-1 mt-0.5" />
+      <div className="col-start-2 row-start-1 flex min-h-9 flex-wrap content-center items-center gap-x-2 gap-y-1 sm:min-h-0">
+        <p className={`min-w-0 font-medium [overflow-wrap:anywhere] ${done ? 'text-mist-400 line-through' : 'text-cream-50'}`}>{title}</p>
+        {overdue && <Badge tone="red">Atrasado</Badge>}
+        {recurrence && recurrence !== 'none' && (
+          <Badge>
+            <Repeat className="size-3" />
+            {RECURRENCE_LABEL[recurrence]}
+          </Badge>
+        )}
+        {badges}
       </div>
-      <div className="flex shrink-0 items-center gap-0.5">
+      {/* Em telas estreitas os detalhes passam por baixo dos botões e usam a largura toda. */}
+      <div className="col-span-2 col-start-2 row-start-2 min-w-0 sm:col-span-1">
+        <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-mist-400">{meta}</div>
+        {description && <p className="mt-2 text-sm [overflow-wrap:anywhere] whitespace-pre-line text-cream-200/80">{description}</p>}
+      </div>
+      <div className="col-start-3 row-start-1 flex items-center gap-0.5 sm:row-span-2">
         {onToggle && (
           <IconButton label={toggleLabel ?? (done ? 'Reabrir' : 'Concluir')} tone="success" onClick={onToggle}>
             {done ? <RotateCcw className="size-4" /> : <Check className="size-4" />}

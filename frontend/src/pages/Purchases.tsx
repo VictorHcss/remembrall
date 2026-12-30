@@ -1,12 +1,29 @@
-import { useEffect, useState, type ReactNode } from 'react'
+import { useEffect, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { Check, ChevronDown, CreditCard, Pencil, Plus, RotateCcw, Trash2 } from 'lucide-react'
 import PurchaseForm from '../components/PurchaseForm'
 import type { FormValues } from '../components/forms'
-import { Badge, Button, ConfirmDialog, EmptyState, ErrorBox, IconButton, Modal, PageHeader, SearchInput, Select, Spinner, Tabs } from '../components/ui'
+import {
+  AnimatedList,
+  Badge,
+  Button,
+  Collapse,
+  ConfirmDialog,
+  EmptyState,
+  ErrorBox,
+  IconButton,
+  ListSkeleton,
+  Modal,
+  PageHeader,
+  SearchInput,
+  Select,
+  SummaryCard,
+  Tabs,
+} from '../components/ui'
 import { del, get, patch, post } from '../lib/api'
 import { dueText, fmtDateTime, fmtDayFull, METHOD_LABEL, money, options } from '../lib/format'
 import { sumMoney } from '../lib/installments'
+import { scrollToElement } from '../lib/motion'
 import { useApp, useResource, useToast } from '../lib/store'
 import type { Installment, PaymentMethod, Purchase, PurchaseSummary } from '../lib/types'
 
@@ -20,17 +37,17 @@ const PAGE = 30
 const plain = (s: string) => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()
 const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`
 
-function SummaryCard({ label, value, hint, alert }: { label: string; value: string; hint?: ReactNode; alert?: boolean }) {
-  return (
-    <div className={`glass p-4 ${alert ? 'border-ruby-500/35 bg-ruby-600/[0.08]' : ''}`}>
-      <p className="text-xs tracking-wide text-mist-400 uppercase">{label}</p>
-      <p className="mt-1 font-display text-2xl font-semibold text-cream-50 sm:text-3xl">{value}</p>
-      {hint && <p className={`mt-0.5 text-xs ${alert ? 'text-rose-300' : 'text-mist-500'}`}>{hint}</p>}
-    </div>
-  )
-}
-
-function InstallmentRow({ row, showPurchase, onPay, onUndo }: { row: Row; showPurchase?: boolean; onPay: (r: Row) => void; onUndo: (r: Row) => void }) {
+function InstallmentRow({
+  row,
+  showPurchase,
+  onPay,
+  onUndo,
+}: {
+  row: Row
+  showPurchase?: boolean
+  onPay: (r: Row) => void
+  onUndo: (r: Row) => void
+}) {
   const { purchase, installment: i } = row
   const number = `${i.number}/${purchase.installments_count}`
   return (
@@ -83,12 +100,13 @@ function PurchaseCard({
   onEdit: () => void
   onDelete: () => void
 }) {
+  const { changed } = useApp()
   const [open, setOpen] = useState(focused)
   const domId = `purchase-${p.id}`
   useEffect(() => {
     if (!focused) return
     setOpen(true)
-    document.getElementById(domId)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    scrollToElement(document.getElementById(domId), 'start')
   }, [focused, domId])
 
   const done = p.paid_count === p.installments_count
@@ -102,7 +120,7 @@ function PurchaseCard({
   return (
     <article
       id={domId}
-      className={`glass scroll-mt-20 overflow-hidden ${p.overdue_count ? 'border-ruby-500/35 bg-ruby-600/[0.07]' : ''} ${focused ? 'ring-2 ring-gold-400/60' : ''}`}
+      className={`glass scroll-mt-20 overflow-hidden ${p.overdue_count ? 'border-ruby-500/35 bg-ruby-600/[0.07]' : ''} ${focused ? 'ring-2 ring-gold-400/60' : ''} ${changed === `purchase-${p.id}` ? 'flash' : ''}`}
     >
       <div className="p-4">
         <div className="flex items-start gap-3">
@@ -140,7 +158,10 @@ function PurchaseCard({
           aria-valuemax={p.installments_count}
           aria-valuenow={p.paid_count}
         >
-          <div className="h-full rounded-full bg-gradient-to-r from-gold-500 to-gold-300 transition-[width]" style={{ width: `${percent}%` }} />
+          <div
+            className="h-full rounded-full bg-gradient-to-r from-gold-500 to-gold-300 transition-[width] duration-500"
+            style={{ width: `${percent}%` }}
+          />
         </div>
         <div className="mt-2 flex flex-wrap justify-between gap-x-4 gap-y-1 text-xs text-mist-400">
           <span>
@@ -167,13 +188,13 @@ function PurchaseCard({
           )}
         </div>
       </div>
-      {open && (
+      <Collapse open={open}>
         <div className="divide-y divide-white/5 border-t border-white/10 bg-black/15">
           {p.installments.map((i) => (
             <InstallmentRow key={i.id} row={{ purchase: p, installment: i }} onPay={onPay} onUndo={onUndo} />
           ))}
         </div>
-      )}
+      </Collapse>
     </article>
   )
 }
@@ -226,23 +247,22 @@ export default function Purchases() {
   }
 
   const save = async (values: FormValues) => {
-    if (editing) await patch(`/purchases/${editing.id}`, values)
-    else await post('/purchases', values)
+    const saved = editing ? await patch<Purchase>(`/purchases/${editing.id}`, values) : await post<Purchase>('/purchases', values)
     toast.success(editing ? 'Compra atualizada.' : 'Compra cadastrada. As parcelas já estão agendadas.')
     closeForm()
-    invalidate()
+    invalidate(`purchase-${saved.id}`)
   }
 
-  const run = async (action: () => Promise<unknown>, message: string) => {
+  const run = async (action: () => Promise<unknown>, message: string, purchaseId?: number) => {
     try {
       await action()
       toast.success(message)
-      invalidate()
+      invalidate(purchaseId ? `purchase-${purchaseId}` : undefined)
     } catch (e) {
       toast.error(e)
     }
   }
-  const undo = (r: Row) => run(() => post(`/payments/${r.installment.id}/unpay`), 'A parcela voltou para pendente.')
+  const undo = (r: Row) => run(() => post(`/payments/${r.installment.id}/unpay`), 'A parcela voltou para pendente.', r.purchase.id)
 
   const all = data ?? []
   const people = [...new Map(all.map((p) => [plain(p.responsible), p.responsible])).values()].sort((a, b) => a.localeCompare(b, 'pt-BR'))
@@ -264,7 +284,6 @@ export default function Purchases() {
 
   const card = (p: Purchase) => (
     <PurchaseCard
-      key={p.id}
       purchase={p}
       focused={focus === p.id}
       onPay={setPaying}
@@ -333,7 +352,7 @@ export default function Purchases() {
       {error && !data ? (
         <ErrorBox message={error} onRetry={reload} />
       ) : loading && !data ? (
-        <Spinner />
+        <ListSkeleton />
       ) : !all.length ? (
         <div className="glass">
           <EmptyState
@@ -358,12 +377,16 @@ export default function Purchases() {
                     {count(g.items.length, 'compra', 'compras')} · faltam {money(sumMoney(g.items.map((p) => p.remaining_total)))}
                   </p>
                 </div>
-                <div className="space-y-2.5">{g.items.map(card)}</div>
+                <AnimatedList items={g.items} itemKey={(p) => p.id} gap="pb-2.5">
+                  {card}
+                </AnimatedList>
               </section>
             ))}
           </div>
         ) : (
-          <div className="space-y-2.5">{filtered.map(card)}</div>
+          <AnimatedList items={filtered} itemKey={(p) => p.id} gap="pb-2.5">
+            {card}
+          </AnimatedList>
         )
       ) : !list.length ? (
         <div className="glass">
@@ -371,7 +394,7 @@ export default function Purchases() {
         </div>
       ) : (
         <>
-          <div className="glass divide-y divide-white/5 overflow-hidden">
+          <div key={view} className="glass animate-fade-in divide-y divide-white/5 overflow-hidden">
             {list.slice(0, limit).map((r) => (
               <InstallmentRow key={r.installment.id} row={r} showPurchase onPay={setPaying} onUndo={undo} />
             ))}
@@ -405,7 +428,7 @@ export default function Purchases() {
         onClose={() => setPaying(null)}
         onConfirm={async () => {
           if (!paying) return
-          await run(() => post(`/payments/${paying.installment.id}/pay`, {}), 'Parcela paga.')
+          await run(() => post(`/payments/${paying.installment.id}/pay`, {}), 'Parcela paga.', paying.purchase.id)
           setPaying(null)
         }}
         message={

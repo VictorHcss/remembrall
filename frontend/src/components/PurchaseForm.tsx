@@ -1,4 +1,5 @@
 import { useId, useState } from 'react'
+import { DateField } from './DateField'
 import { normalizeAmount, nullIfEmpty, Shell, useSubmit, type FormValues } from './forms'
 import { Field, Select } from './ui'
 import { fmtDayFull, METHOD_LABEL, money, options, todayKey } from '../lib/format'
@@ -99,12 +100,8 @@ export default function PurchaseForm({
         </Field>
       </div>
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-        <Field label="Data da compra">
-          <input type="date" className="field" value={bought} onChange={(e) => setBought(e.target.value)} />
-        </Field>
-        <Field label="Vencimento da 1ª parcela">
-          <input type="date" className="field" value={due} onChange={(e) => setDue(e.target.value)} />
-        </Field>
+        <DateField label="Data da compra" value={bought} onChange={setBought} />
+        <DateField label="Vencimento da 1ª parcela" value={due} onChange={setDue} min={bought} />
         <Field label="Quem vai pagar?">
           <input className="field" list={peopleId} value={responsible} onChange={(e) => setResponsible(e.target.value)} maxLength={120} />
           <datalist id={peopleId}>

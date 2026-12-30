@@ -34,8 +34,9 @@ export function EditorProvider({ children }: { children: ReactNode }) {
 
   const submit = async (values: FormValues) => {
     if (!req) return
+    let saved: { id: number }
     try {
-      await saveEntity(req.type, values, req.id)
+      saved = await saveEntity<{ id: number }>(req.type, values, req.id)
     } catch (e) {
       if (e instanceof ApiError && e.status === 409) throw new Error(`${e.message}. Nada foi duplicado.`)
       throw e
@@ -43,7 +44,7 @@ export function EditorProvider({ children }: { children: ReactNode }) {
     toast.success(req.id ? 'Alterações salvas.' : `${TYPE_LABEL[req.type]} cadastrado com sucesso.`)
     req.onSaved?.()
     setReq(null)
-    invalidate()
+    invalidate(`${req.type}-${saved.id}`)
   }
 
   const Form = req ? FORMS[req.type] : null

@@ -3,7 +3,7 @@ import { CalendarClock, MapPin, Plus } from 'lucide-react'
 import Calendar from '../components/Calendar'
 import { ItemCard, useDelete } from '../components/ItemCard'
 import { useEditor } from '../components/EntityEditor'
-import { Badge, Button, EmptyState, ErrorBox, PageHeader, SearchInput, Select, Spinner, Tabs, useDebounced } from '../components/ui'
+import { Badge, Button, EmptyState, PageHeader, ResourceList, SearchInput, Select, Tabs, useDebounced } from '../components/ui'
 import { get, qs } from '../lib/api'
 import { KIND_LABEL, fmtDateTime, fmtTime, options } from '../lib/format'
 import { useResource } from '../lib/store'
@@ -57,19 +57,16 @@ export default function Appointments() {
         <section className="glass p-5">
           <Calendar />
         </section>
-      ) : error ? (
-        <ErrorBox message={error} onRetry={reload} />
-      ) : loading && !data ? (
-        <Spinner />
-      ) : !data?.length ? (
-        <div className="glass">
-          <EmptyState icon={<CalendarClock className="size-6" />} title={view === 'past' ? 'Nenhum compromisso anterior' : 'Agenda livre'} />
-        </div>
       ) : (
-        <div className="space-y-2.5">
-          {data.map((a) => (
+        <ResourceList
+          data={data}
+          error={error}
+          loading={loading}
+          onRetry={reload}
+          empty={<EmptyState icon={<CalendarClock className="size-6" />} title={view === 'past' ? 'Nenhum compromisso anterior' : 'Agenda livre'} />}
+        >
+          {(a) => (
             <ItemCard
-              key={a.id}
               type="appointment"
               id={a.id}
               title={a.title}
@@ -93,8 +90,8 @@ export default function Appointments() {
               onEdit={() => edit({ type: 'appointment', id: a.id, initial: { ...a } })}
               onDelete={() => del.ask({ type: 'appointment', id: a.id, title: a.title, recurring: false })}
             />
-          ))}
-        </div>
+          )}
+        </ResourceList>
       )}
       {del.dialog}
     </div>

@@ -1,9 +1,9 @@
 import { useEffect, useState } from 'react'
 import { CheckCircle2, CirclePlus, History as HistoryIcon, RotateCcw, Trash2, Wallet } from 'lucide-react'
 import { TypeIcon } from '../components/AgendaRow'
-import { Button, EmptyState, ErrorBox, PageHeader, Select, Spinner } from '../components/ui'
+import { Button, EmptyState, ErrorBox, PageHeader, ListSkeleton, Select } from '../components/ui'
 import { get, qs } from '../lib/api'
-import { TYPE_LABEL, options } from '../lib/format'
+import { fmtTime, instantDay, options, parseDay, TYPE_LABEL } from '../lib/format'
 import { useApp } from '../lib/store'
 import type { Activity, EntityType } from '../lib/types'
 
@@ -27,7 +27,7 @@ function groupByDay(items: Activity[]) {
   const fmt = new Intl.DateTimeFormat('pt-BR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })
   const groups: { label: string; items: Activity[] }[] = []
   for (const a of items) {
-    const label = fmt.format(new Date(a.created_at))
+    const label = fmt.format(parseDay(instantDay(a.created_at)))
     const last = groups[groups.length - 1]
     if (last?.label === label) last.items.push(a)
     else groups.push({ label, items: [a] })
@@ -73,13 +73,13 @@ export default function HistoryPage() {
       {error ? (
         <ErrorBox message={error} onRetry={() => load()} />
       ) : loading && !items.length ? (
-        <Spinner />
+        <ListSkeleton />
       ) : !items.length ? (
         <div className="glass">
           <EmptyState icon={<HistoryIcon className="size-6" />} title="Nada registrado ainda" />
         </div>
       ) : (
-        <div className="space-y-6">
+        <div className="refreshable stagger space-y-6" aria-busy={loading}>
           {groupByDay(items).map((g) => (
             <section key={g.label}>
               <h2 className="mb-2 px-1 text-xs tracking-wide text-mist-500 uppercase">{g.label}</h2>
@@ -92,7 +92,7 @@ export default function HistoryPage() {
                       <p className="line-clamp-2 min-w-0 flex-1 text-sm break-words text-cream-100">{a.summary}</p>
                       <Icon className={`size-4 shrink-0 ${a.action === 'deleted' ? 'text-mist-500' : a.action === 'created' ? 'text-gold-300' : 'text-emerald-300'}`} />
                       <span className="w-11 shrink-0 text-right text-xs text-mist-500">
-                        {new Intl.DateTimeFormat('pt-BR', { hour: '2-digit', minute: '2-digit' }).format(new Date(a.created_at))}
+                        {fmtTime(a.created_at)}
                       </span>
                     </div>
                   )

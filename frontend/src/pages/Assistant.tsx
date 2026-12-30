@@ -1,3 +1,4 @@
+import { scrollToElement } from '../lib/motion'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { AlertTriangle, Check, CornerDownLeft, Copy, Eraser, Sparkles, X } from 'lucide-react'
 import Sphere from '../components/Sphere'
@@ -88,7 +89,7 @@ export default function Assistant() {
 
   useEffect(() => {
     sessionStorage.setItem(STORAGE, JSON.stringify(messages.slice(-40)))
-    end.current?.scrollIntoView({ behavior: 'smooth', block: 'end' })
+    scrollToElement(end.current, 'end')
   }, [messages])
 
   const setDraftState = (msgId: number, idx: number, state: DraftState) =>
@@ -189,7 +190,7 @@ export default function Assistant() {
 
           {messages.map((m) =>
             m.role === 'user' ? (
-              <div key={m.id} className="flex justify-end">
+              <div key={m.id} className="animate-fade-up flex justify-end">
                 <p className="max-w-[80%] rounded-2xl rounded-br-md bg-gradient-to-br from-ruby-600/50 to-wine-700/60 px-4 py-2.5 text-sm text-cream-50">
                   {m.text}
                 </p>

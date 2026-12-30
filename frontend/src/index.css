@@ -23,6 +23,12 @@
   --color-cream-200: #e4d7c2;
   --color-mist-400: #a99ba0;
   --color-mist-500: #857479;
+
+  /* Um só ritmo para todo o app: rápido, desacelerando no fim. */
+  --default-transition-duration: 180ms;
+  --default-transition-timing-function: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --animate-fade-in: fade-in 0.25s ease backwards;
+  --animate-fade-up: fade-up 0.35s var(--default-transition-timing-function) backwards;
 }
 
 @layer base {
@@ -41,11 +47,6 @@
   ::selection {
     background: rgb(200 48 74 / 0.45);
   }
-  input[type='date']::-webkit-calendar-picker-indicator,
-  input[type='datetime-local']::-webkit-calendar-picker-indicator {
-    filter: invert(0.85) sepia(0.3);
-    cursor: pointer;
-  }
   :focus-visible {
     outline: 2px solid var(--color-gold-400);
     outline-offset: 2px;
@@ -53,16 +54,18 @@
 }
 
 @layer components {
+  /* Sem desfoque: o fundo da página é liso, então não haveria o que desfocar, e um desfoque por
+     cartão deixa a rolagem e as animações pesadas no celular. */
   .glass {
-    @apply rounded-2xl border border-white/10 bg-white/[0.04] shadow-[0_8px_32px_rgb(0_0_0/0.35)] backdrop-blur-xl;
+    @apply rounded-2xl border border-white/10 bg-white/[0.04] shadow-[0_8px_32px_rgb(0_0_0/0.35)];
   }
   .glass-strong {
     @apply rounded-2xl border border-white/10 bg-wine-900/80 shadow-[0_20px_60px_rgb(0_0_0/0.55)] backdrop-blur-2xl;
   }
-  /* Menus que abrem do cabeçalho: fundo quase opaco, porque o desfoque não funciona dentro de
+  /* Menus que abrem do cabeçalho: fundo opaco, porque o desfoque não funciona dentro de
      um elemento que já tem desfoque (o cabeçalho) e o conteúdo de trás apareceria. */
   .popover {
-    @apply rounded-2xl border border-white/10 bg-wine-950/[0.97] shadow-[0_20px_60px_rgb(0_0_0/0.6)];
+    @apply rounded-2xl border border-white/10 bg-wine-950 shadow-[0_20px_60px_rgb(0_0_0/0.6)];
   }
   .field {
     @apply w-full rounded-xl border border-white/10 bg-black/25 px-3.5 py-2.5 text-base text-cream-50 sm:text-sm placeholder:text-mist-500 transition focus:border-gold-400/60 focus:bg-black/35 focus:outline-none;
@@ -221,25 +224,252 @@
     transform: translateY(-6px);
   }
 }
+
+/* ---------------- Movimento ----------------
+   Só opacidade e transform (baratos na GPU), exceto ao recolher itens. As entradas usam `backwards`:
+   terminado o movimento, o elemento volta ao estado normal, sem criar camadas extras. */
+
+:root {
+  --exit: 160ms; /* igual a EXIT_MS em lib/motion.ts */
+  --ease: var(--default-transition-timing-function);
+}
+
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes fade-out {
+  to {
+    opacity: 0;
+  }
+}
 @keyframes fade-up {
   from {
     opacity: 0;
-    transform: translateY(6px);
-  }
-  to {
-    opacity: 1;
-    transform: none;
+    transform: translateY(10px);
   }
 }
-.animate-fade-up {
-  animation: fade-up 0.35s ease both;
+@keyframes sheet-in {
+  from {
+    transform: translateY(100%);
+  }
+}
+@keyframes sheet-out {
+  to {
+    transform: translateY(100%);
+  }
+}
+@keyframes pop-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px) scale(0.97);
+  }
+}
+@keyframes pop-out {
+  to {
+    opacity: 0;
+    transform: scale(0.98);
+  }
+}
+@keyframes dialog-in {
+  from {
+    opacity: 0;
+    transform: translateY(12px) scale(0.97);
+  }
+}
+@keyframes drawer-in {
+  from {
+    transform: translateX(-100%);
+  }
+}
+@keyframes drawer-out {
+  to {
+    transform: translateX(-100%);
+  }
+}
+@keyframes toast-in {
+  from {
+    opacity: 0;
+    transform: translateY(16px) scale(0.96);
+  }
+}
+@keyframes check-pop {
+  from {
+    transform: scale(0.4);
+  }
+  60% {
+    transform: scale(1.18);
+  }
+}
+@keyframes flash {
+  from {
+    opacity: 1;
+  }
+}
+@keyframes open-height {
+  from {
+    grid-template-rows: 0fr;
+    opacity: 0;
+  }
+}
+@keyframes close-height {
+  to {
+    grid-template-rows: 0fr;
+    opacity: 0;
+  }
+}
+@keyframes month-next {
+  from {
+    opacity: 0;
+    transform: translateX(14px);
+  }
+}
+@keyframes month-prev {
+  from {
+    opacity: 0;
+    transform: translateX(-14px);
+  }
+}
+@keyframes skeleton {
+  50% {
+    opacity: 0.45;
+  }
 }
 
+.overlay {
+  animation: fade-in 0.2s ease backwards;
+}
+.overlay[data-state='closed'] {
+  animation: fade-out var(--exit) ease forwards;
+}
+.pop {
+  animation: pop-in 0.2s var(--ease) backwards;
+}
+.pop[data-state='closed'] {
+  animation: pop-out var(--exit) ease forwards;
+}
+/* Janela: sobe da borda no celular e surge no centro no computador. */
+.sheet {
+  animation: sheet-in 0.32s var(--ease) backwards;
+}
+.sheet[data-state='closed'] {
+  animation: sheet-out var(--exit) ease-in forwards;
+}
+@media (min-width: 640px) {
+  .sheet {
+    animation: dialog-in 0.24s var(--ease) backwards;
+  }
+  .sheet[data-state='closed'] {
+    animation: pop-out var(--exit) ease forwards;
+  }
+}
+.drawer {
+  animation: drawer-in 0.28s var(--ease) backwards;
+}
+.drawer[data-state='closed'] {
+  animation: drawer-out var(--exit) ease-in forwards;
+}
+.toast {
+  animation: toast-in 0.28s var(--ease) backwards;
+}
+.toast[data-state='closed'] {
+  animation: pop-out var(--exit) ease forwards;
+}
+.check-pop {
+  animation: check-pop 0.4s var(--ease) 0.08s backwards;
+}
+
+.collapse-y {
+  display: grid;
+  grid-template-rows: 1fr;
+  animation: open-height 0.24s var(--ease) backwards;
+}
+.collapse-y[data-state='closed'] {
+  animation: close-height var(--exit) ease forwards;
+}
+.row-leaving {
+  display: grid;
+  grid-template-rows: 1fr;
+  animation: close-height 0.24s var(--ease) forwards !important;
+}
+.row-leaving > * {
+  min-height: 0;
+  overflow: hidden;
+}
+
+/* Itens entram em sequência; do sétimo em diante, juntos, para não fazer ninguém esperar. */
+.stagger > * {
+  animation: fade-up 0.35s var(--ease) backwards;
+  animation-delay: calc(min(var(--i, 6), 6) * 35ms);
+}
+.stagger > :nth-child(1) {
+  --i: 0;
+}
+.stagger > :nth-child(2) {
+  --i: 1;
+}
+.stagger > :nth-child(3) {
+  --i: 2;
+}
+.stagger > :nth-child(4) {
+  --i: 3;
+}
+.stagger > :nth-child(5) {
+  --i: 4;
+}
+.stagger > :nth-child(6) {
+  --i: 5;
+}
+
+/* Destaque passageiro no item que acabou de ser salvo ou concluído. */
+.flash {
+  position: relative;
+}
+.flash::after {
+  content: '';
+  position: absolute;
+  inset: -1px;
+  border-radius: inherit;
+  background: rgb(212 175 106 / 0.1);
+  box-shadow: inset 0 0 0 1.5px rgb(212 175 106 / 0.7);
+  opacity: 0;
+  pointer-events: none;
+  animation: flash 1.6s ease-out;
+}
+
+.month-in[data-direction='next'] {
+  animation: month-next 0.22s var(--ease) backwards;
+}
+.month-in[data-direction='prev'] {
+  animation: month-prev 0.22s var(--ease) backwards;
+}
+
+/* Carregando: o esqueleto só aparece se a resposta demorar, para não piscar. */
+.late-in {
+  animation: fade-in 0.3s ease 0.15s backwards;
+}
+.skeleton {
+  background: rgb(255 255 255 / 0.07);
+  animation: skeleton 1.6s ease-in-out infinite;
+}
+.refreshable {
+  transition: opacity 0.2s ease;
+}
+.refreshable[aria-busy='true'] {
+  opacity: 0.55;
+  transition-delay: 0.25s;
+}
+
+/* Redução de movimento: tudo muda na hora. Só o indicador de carregamento continua girando. */
 @media (prefers-reduced-motion: reduce) {
-  .sphere-smoke .swirl,
-  .sphere-float,
-  .sphere[data-state='critical'] .sphere-aura,
-  .animate-fade-up {
-    animation: none !important;
+  *:not(.animate-spin),
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-delay: 0s !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    transition-delay: 0s !important;
   }
 }

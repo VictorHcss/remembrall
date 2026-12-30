@@ -9,6 +9,8 @@ import {
   type ReactNode,
 } from 'react'
 import { ApiError, get, post, setUnauthorizedHandler, tokenStore } from './api'
+import { setAppTimeZone } from './format'
+import { EXIT_MS } from './motion'
 import { forgetPushOnLogout, pushActiveHere } from './push'
 import type { NotificationItem, Settings, SphereStateName, User } from './types'
 
@@ -18,13 +20,17 @@ export interface Toast {
   id: number
   kind: 'success' | 'error' | 'info'
   message: string
+  leaving?: boolean
 }
 const ToastCtx = createContext<{ toasts: Toast[]; notify: (kind: Toast['kind'], message: string) => void; dismiss: (id: number) => void } | null>(null)
 
 export function ToastProvider({ children }: { children: ReactNode }) {
   const [toasts, setToasts] = useState<Toast[]>([])
   const seq = useRef(0)
-  const dismiss = useCallback((id: number) => setToasts((t) => t.filter((x) => x.id !== id)), [])
+  const dismiss = useCallback((id: number) => {
+    setToasts((t) => t.map((x) => (x.id === id ? { ...x, leaving: true } : x)))
+    setTimeout(() => setToasts((t) => t.filter((x) => x.id !== id)), EXIT_MS)
+  }, [])
   const notify = useCallback(
     (kind: Toast['kind'], message: string) => {
       const id = ++seq.current
@@ -56,7 +62,9 @@ interface AppState {
   logout: () => void
   /** Incrementado após qualquer alteração de dados; as telas recarregam quando muda. */
   version: number
-  invalidate: () => void
+  /** Recarrega as telas. `changed` ("task-12") destaca por um instante o item alterado. */
+  invalidate: (changed?: string) => void
+  changed: string | null
   sphere: SphereStateName
   setSphere: (s: SphereStateName) => void
   notifications: NotificationItem[]
@@ -76,7 +84,11 @@ function notifiedSet(): Set<string> {
 export function AppProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null)
   const [loading, setLoading] = useState(true)
-  const [settings, setSettings] = useState<Settings | null>(null)
+  const [settings, saveSettings] = useState<Settings | null>(null)
+  const setSettings = useCallback((s: Settings | null) => {
+    setAppTimeZone(s?.timezone)
+    saveSettings(s)
+  }, [])
   const [version, setVersion] = useState(0)
   const [sphere, setSphere] = useState<SphereStateName>('normal')
   const [notifications, setNotifications] = useState<NotificationItem[]>([])
@@ -87,7 +99,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     setUser(null)
     setSettings(null)
     setNotifications([])
-  }, [])
+  }, [setSettings])
 
   // "Sair" escolhido pelo usuário: este aparelho também deixa de receber os avisos da conta.
   const logout = useCallback(() => {
@@ -109,7 +121,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     } finally {
       setLoading(false)
     }
-  }, [])
+  }, [setSettings])
 
   useEffect(() => {
     setUnauthorizedHandler(endSession)
@@ -125,7 +137,16 @@ export function AppProvider({ children }: { children: ReactNode }) {
     [loadSession],
   )
 
-  const invalidate = useCallback(() => setVersion((v) => v + 1), [])
+  const [changed, setChanged] = useState<string | null>(null)
+  const invalidate = useCallback((item?: string) => {
+    setChanged(item ?? null)
+    setVersion((v) => v + 1)
+  }, [])
+  useEffect(() => {
+    if (!changed) return
+    const id = setTimeout(() => setChanged(null), 4000)
+    return () => clearTimeout(id)
+  }, [changed, version])
 
   // Notificações: consulta periódica + notificação do navegador para itens novos.
   const settingsRef = useRef(settings)
@@ -184,6 +205,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
         logout,
         version,
         invalidate,
+        changed,
         sphere,
         setSphere,
         notifications,

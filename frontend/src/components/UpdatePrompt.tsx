@@ -20,7 +20,7 @@ export default function UpdatePrompt() {
     <div
       role="status"
       aria-live="polite"
-      className="glass fixed inset-x-4 bottom-4 z-[60] mx-auto flex max-w-md items-center gap-3 px-4 py-3 text-sm shadow-2xl"
+      className="popover toast fixed inset-x-4 bottom-4 z-[60] mx-auto flex max-w-md items-center gap-3 px-4 py-3 text-sm shadow-2xl"
     >
       <RefreshCw className="size-4 shrink-0 text-gold-300" />
       <p className="flex-1 text-cream-50">Há uma versão nova do Lembrol.</p>

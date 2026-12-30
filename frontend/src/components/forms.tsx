@@ -1,6 +1,7 @@
 import { useState, type FormEvent, type ReactNode } from 'react'
 import { ChevronDown } from 'lucide-react'
-import { Button, Field, Select } from './ui'
+import { DateField, DateTimeField } from './DateField'
+import { Button, Collapse, Field, Select } from './ui'
 import {
   CATEGORY_LABEL,
   KIND_LABEL,
@@ -69,11 +70,13 @@ export function Shell({
             <ChevronDown className={`size-3.5 transition ${open ? 'rotate-180' : ''}`} />
             {open ? 'Menos detalhes' : 'Mais detalhes'}
           </button>
-          {open && <div className="animate-fade-up mt-4 space-y-4">{more}</div>}
+          <Collapse open={open}>
+            <div className="space-y-4 pt-4">{more}</div>
+          </Collapse>
         </div>
       )}
       {error && (
-        <p role="alert" className="rounded-lg border border-ruby-500/30 bg-ruby-600/15 px-3 py-2 text-sm text-rose-200">
+        <p role="alert" className="animate-fade-up rounded-lg border border-ruby-500/30 bg-ruby-600/15 px-3 py-2 text-sm text-rose-200">
           {error}
         </p>
       )}
@@ -177,9 +180,7 @@ export function ReminderForm({ initial = {}, onSubmit, onCancel, submitLabel }: 
         <input className="field" value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Ex.: Tomar o remédio" maxLength={200} />
       </Field>
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-        <Field label="Quando">
-          <input type="datetime-local" className="field" value={when} onChange={(e) => setWhen(e.target.value)} />
-        </Field>
+        <DateTimeField label="Quando" value={when} onChange={setWhen} />
         <Field label="Categoria">
           <Select value={category} onChange={setCategory} options={options(CATEGORY_LABEL)} />
         </Field>
@@ -239,10 +240,8 @@ export function TaskForm({ initial = {}, onSubmit, onCancel, submitLabel }: Form
       <Field label="O que precisa ser feito?">
         <input className="field" value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Ex.: Entregar o documento no cartório" maxLength={200} />
       </Field>
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-        <Field label="Prazo (opcional)" className="sm:col-span-1">
-          <input type="datetime-local" className="field" value={due} onChange={(e) => setDue(e.target.value)} />
-        </Field>
+      <DateTimeField label="Prazo (opcional)" value={due} onChange={setDue} clearable />
+      <div className="grid grid-cols-2 gap-3">
         <Field label="Prioridade">
           <Select value={priority} onChange={setPriority} options={options(PRIORITY_LABEL)} />
         </Field>
@@ -308,9 +307,7 @@ export function PaymentForm({ initial = {}, onSubmit, onCancel, submitLabel }: F
         </Field>
       </div>
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-        <Field label="Vencimento">
-          <input type="date" className="field" value={due} onChange={(e) => setDue(e.target.value)} />
-        </Field>
+        <DateField label="Vencimento" value={due} onChange={setDue} />
         <Field label="Forma de pagamento">
           <Select value={method} onChange={setMethod} options={options(METHOD_LABEL)} placeholder="Não definida" />
         </Field>
@@ -347,7 +344,7 @@ export function AppointmentForm({ initial = {}, onSubmit, onCancel, submitLabel 
               ? 'Dê um nome ao compromisso.'
               : !starts
                 ? 'Informe data e horário.'
-                : ends && new Date(ends) < new Date(starts)
+                : ends && ends < starts
                   ? 'O término deve ser depois do início.'
                   : null,
           () => ({
@@ -362,9 +359,7 @@ export function AppointmentForm({ initial = {}, onSubmit, onCancel, submitLabel 
       }}
       more={
         <>
-          <Field label="Término (opcional)">
-            <input type="datetime-local" className="field" value={ends} onChange={(e) => setEnds(e.target.value)} />
-          </Field>
+          <DateTimeField label="Término (opcional)" value={ends} onChange={setEnds} clearable min={starts} suggested={starts} />
           <Field label="Descrição">
             <textarea className="field min-h-20" value={description} onChange={(e) => setDescription(e.target.value)} />
           </Field>
@@ -381,9 +376,7 @@ export function AppointmentForm({ initial = {}, onSubmit, onCancel, submitLabel 
         </Field>
       </div>
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-        <Field label="Início">
-          <input type="datetime-local" className="field" value={starts} onChange={(e) => setStarts(e.target.value)} />
-        </Field>
+        <DateTimeField label="Início" value={starts} onChange={setStarts} />
         <Field label="Local">
           <input className="field" value={location} onChange={(e) => setLocation(e.target.value)} placeholder="Opcional" maxLength={255} />
         </Field>
